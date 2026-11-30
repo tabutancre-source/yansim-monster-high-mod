@@ -1,0 +1,18 @@
+# Local game installation & portable toolchain
+YandereSimulator/
+.tools/
+
+# .NET build artifacts
+**/bin/
+**/obj/
+
+# Staging folder (release archive dist/ClawdeenWolf_YanSim_Mod_v1.0.zip is tracked)
+dist/ClawdeenMod_Package/
+
+# Temporary / diagnostic outputs
+*.tmp
+*.log
+runtime_dump.json
+DumpedUVs/
+__pycache__/
+*.pyc

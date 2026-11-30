@@ -1,0 +1,23 @@
+Verified Official Yandere Simulator UV Layout (from StreamingAssets/*Template.png)
+==================================================================================
+FaceTemplate.png (1024x1024):
+  - Face Skin & Ears: x=0..805, y=0..630
+  - Teeth: x=0..108, y=0..34 | Mouth Interior: x=0..58, y=34..98
+  - Eye Sockets on Face: Left=(320,304), Right=(485,304)
+  - Lips on Face: Center=(402,442)
+  - Eyeball / Iris Oval: x=786..1024, y=0..312 (Center=914,162, rx=104, ry=140)
+  - Eyelashes / Brows Strip: x=805..1024, y=312..585
+
+UniformTemplate.png / SweaterTemplate.png / BlazerTemplate.png (1024x1024):
+  - Pleated Skirt: x=0..526, y=0..236
+  - Thighs / Hips / Legs: x=0..512, y=236..572
+  - Socks / Stockings: x=0..512, y=572..740
+  - Hands / Arms Skin: x=0..512, y=740..1024 (Sweater/Blazer shoes at x=0..292)
+  - Blouse / Sweater / Blazer Body: x=512..1024, y=0..745
+  - Seifuku Shoes: x=512..800, y=745..1024 | Sailor Collar Back: x=800..1024, y=805..1024
+
+HairTemplate.png (1024x1024):
+  - Hair Strands Atlas: y=550..1024 (and x=805..1024, y=312..550)
+
+NudeTemplate.png (512x1024):
+  - Full Body Skin (Front left, Back right, Hands/Feet bottom)

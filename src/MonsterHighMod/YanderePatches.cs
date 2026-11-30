@@ -1,0 +1,51 @@
+using System;
+using HarmonyLib;
+
+namespace MonsterHighMod
+{
+    [HarmonyPatch(typeof(YandereScript))]
+    internal static class YanderePatches
+    {
+        [HarmonyPostfix]
+        [HarmonyPatch("Start")]
+        private static void Postfix_Start(YandereScript __instance)
+        {
+            try
+            {
+                ClawdeenController.Instance?.OnYandereStart(__instance);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogError($"[YanderePatches] Postfix_Start error: {ex}");
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(YandereScript.ChangeSchoolwear))]
+        private static void Postfix_ChangeSchoolwear(YandereScript __instance)
+        {
+            try
+            {
+                ClawdeenController.Instance?.OnYandereSchoolwearChanged(__instance);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogError($"[YanderePatches] Postfix_ChangeSchoolwear error: {ex}");
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(YandereScript.UpdateHair))]
+        private static void Postfix_UpdateHair(YandereScript __instance)
+        {
+            try
+            {
+                ClawdeenController.Instance?.OnYandereHairUpdated(__instance);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogError($"[YanderePatches] Postfix_UpdateHair error: {ex}");
+            }
+        }
+    }
+}
