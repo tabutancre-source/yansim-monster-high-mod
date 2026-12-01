@@ -105,6 +105,7 @@ namespace MonsterHighMod
         private int _lastHairstyle = int.MinValue;
         private int _lastMaterialCount = -1;
         private int _originalHairstyleBeforeMod = -1;
+        private float _nextYandereScanTime;
 
         // OnGUI toast state
         private string _toastText;
@@ -121,6 +122,44 @@ namespace MonsterHighMod
             }
             SceneManager.sceneUnloaded += OnSceneUnloaded;
             LoadAllAssets();
+        }
+
+        private void Start()
+        {
+            string toggleKeys = Plugin.Settings != null
+                ? $"{Plugin.Settings.ToggleHotkey.Value}/{Plugin.Settings.FallbackToggleHotkey.Value}"
+                : "F9/PageUp";
+            string reloadKeys = Plugin.Settings != null
+                ? $"{Plugin.Settings.ReloadHotkey.Value}/{Plugin.Settings.FallbackReloadHotkey.Value}"
+                : "F10/PageDown";
+            Plugin.Log?.LogInfo($"[ClawdeenController] Alive (Start fired). DefaultMode={_currentMode}, Cycle={toggleKeys}, Reload={reloadKeys}");
+            TryFindAndBindYandere("Controller.Start");
+        }
+
+        public void OnSceneLoaded(Scene scene)
+        {
+            _nextYandereScanTime = Time.unscaledTime + 0.5f;
+            TryFindAndBindYandere($"SceneLoaded:{scene.name}");
+        }
+
+        private void TryFindAndBindYandere(string source)
+        {
+            try
+            {
+                if (_activeYandere != null)
+                    return;
+
+                YandereScript found = FindFirstObjectByType<YandereScript>();
+                if (found != null)
+                {
+                    Plugin.Log?.LogInfo($"[ClawdeenController] Fallback scan ({source}) located YandereScript on '{found.gameObject.name}'.");
+                    OnYandereStart(found, source);
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogWarning($"[ClawdeenController] Fallback scan ({source}) error: {ex.Message}");
+            }
         }
 
         private void OnDestroy()
@@ -204,12 +243,36 @@ namespace MonsterHighMod
 
             try
             {
-                if (Input.GetKeyDown(Plugin.Settings.ToggleHotkey.Value))
+                // Lightweight 1-second periodic fallback scan when YandereScript is not yet bound
+                if (_activeYandere == null && Time.unscaledTime >= _nextYandereScanTime)
                 {
+                    _nextYandereScanTime = Time.unscaledTime + 1.0f;
+                    TryFindAndBindYandere("PeriodicScan");
+                }
+
+                KeyCode primaryToggle = Plugin.Settings.ToggleHotkey.Value;
+                KeyCode fallbackToggle = Plugin.Settings.FallbackToggleHotkey.Value;
+                KeyCode primaryReload = Plugin.Settings.ReloadHotkey.Value;
+                KeyCode fallbackReload = Plugin.Settings.FallbackReloadHotkey.Value;
+
+                if (Input.GetKeyDown(primaryToggle))
+                {
+                    Plugin.Log?.LogInfo($"[ClawdeenController] Hotkey pressed: {primaryToggle}");
                     CycleMode();
                 }
-                else if (Input.GetKeyDown(Plugin.Settings.ReloadHotkey.Value))
+                else if (fallbackToggle != KeyCode.None && fallbackToggle != primaryToggle && Input.GetKeyDown(fallbackToggle))
                 {
+                    Plugin.Log?.LogInfo($"[ClawdeenController] Hotkey pressed: {fallbackToggle}");
+                    CycleMode();
+                }
+                else if (Input.GetKeyDown(primaryReload))
+                {
+                    Plugin.Log?.LogInfo($"[ClawdeenController] Hotkey pressed: {primaryReload}");
+                    ReloadConfigAndAssets();
+                }
+                else if (fallbackReload != KeyCode.None && fallbackReload != primaryReload && Input.GetKeyDown(fallbackReload))
+                {
+                    Plugin.Log?.LogInfo($"[ClawdeenController] Hotkey pressed: {fallbackReload}");
                     ReloadConfigAndAssets();
                 }
             }
@@ -311,7 +374,7 @@ namespace MonsterHighMod
             };
         }
 
-        public void OnYandereStart(YandereScript yandere)
+        public void OnYandereStart(YandereScript yandere, string source = "Harmony.Start")
         {
             if (yandere == null)
                 return;
@@ -334,6 +397,30 @@ namespace MonsterHighMod
                 ApplyHairstyleOverride(yandere);
             }
             ApplyCurrentModeToYandere(yandere);
+
+            if (isNewInstance)
+            {
+                int matCount = yandere.MyRenderer != null && yandere.MyRenderer.sharedMaterials != null
+                    ? yandere.MyRenderer.sharedMaterials.Length
+                    : 0;
+                bool headFound = ResolveHeadTransform(yandere) != null;
+                int spawnedCount = CountSpawnedAttachments();
+                Plugin.Log?.LogInfo(
+                    $"[ClawdeenController] Bound & applied mode '{_currentMode}' via {source} " +
+                    $"(MyRenderer mats={matCount}, HeadFound={headFound}, AttachmentsSpawned={spawnedCount}, Schoolwear={yandere.Schoolwear}).");
+            }
+        }
+
+        private int CountSpawnedAttachments()
+        {
+            int count = 0;
+            if (_earsG1Obj != null) count++;
+            if (_earsG3Obj != null) count++;
+            if (_glassesG3Obj != null) count++;
+            if (_dracHeadbandG1Obj != null) count++;
+            if (_dracHatG3Obj != null) count++;
+            if (_dracHeartGlassesG3Obj != null) count++;
+            return count;
         }
 
         public void OnYandereSchoolwearChanged(YandereScript yandere)
@@ -376,7 +463,10 @@ namespace MonsterHighMod
             }
 
             string label = GetModeDisplayName(_currentMode);
-            string msg = $"[Monster High Mod] Active: {label} — Press {Plugin.Settings.ToggleHotkey.Value} to switch";
+            string keys = Plugin.Settings != null
+                ? $"{Plugin.Settings.ToggleHotkey.Value}/{Plugin.Settings.FallbackToggleHotkey.Value}"
+                : "F9/PageUp";
+            string msg = $"[Monster High Mod] Active: {label} — Press {keys} to switch";
             ShowToast(msg);
             Plugin.Log?.LogInfo(msg);
         }

@@ -1,7 +1,7 @@
 # STATE — Project Status, Audit Findings & Technical Registry
 
 ## Current Phase
-- **Active Phase**: `RELEASE v1.1 COMPLETE — CLAWDEEN WOLF + DRACULAURA (G1 & G3)`
+- **Active Phase**: `HOTFIX v1.1.1 COMPLETE — WINDOWS UNITY 6 CONTROLLER LIFECYCLE FIXED`
 - **Lead Architect**: Carbon | **Implementation Agent**: Neon
 
 ## Sprint Roadmap
@@ -10,13 +10,14 @@
 - [x] **Brief #3 (Neon — G1 + G3 Assets & 3D Attachments)**: Extracted exact official YanSim UV layouts from `YandereSimulator_Data/StreamingAssets/*Template.png` (saved UV reference map in `tools/uv_refs/yansim_uv_map.txt`), generated **22 pixel-aligned G1 & G3 textures** (`face`, `uniform`, `sweater`, `blazer`, `gym`, `swimsuit`, `nude`, `skin`, `hair`, `ears_tex`, `glasses_tex` for each), sculpted high-detail outward-wound smooth-normal (`vn`) `.obj` meshes (`wolf_ears_g1.obj`: `1,320` verts / `2,552` tris; `wolf_ears_g3.obj`: `1,128` verts / `2,152` tris; `glasses_g3.obj`: `422` verts / `784` tris), upgraded `ClawdeenController.cs` (texture-name outfit resolution, UV-preserving skin/garment tint fallback, transparent G3 glasses lenses), rebuilt `MonsterHighMod.dll` (0 warnings / 0 errors), and deployed to both `dist/ClawdeenMod_Package/` and `YandereSimulator/`.
 - [x] **Brief #4 (Neon — Polish, Windows Hardening & Packaging)**: Audited all `.cs` files and `doorstop_config.ini` (zero Linux paths, `Info.Location` + `Path.Combine` relative loading, valid Windows `BepInEx\core\BepInEx.Preloader.dll`). Hardened `ClawdeenController.cs` for scene transitions (`SceneManager.sceneUnloaded` cleanup, `PurgeExistingAttachmentChildren` preventing duplicate `WolfEars`/`Glasses` on `Head`, proper `Material`/`Mesh` disposal, `sharedMaterials` poll in `LateUpdate`, bounds checks). Pre-configured `BepInEx/config/BepInEx.cfg` (`[Logging.Console] Enabled = false`, disk logging ON) and commented `BepInEx/config/com.yanmod.clawdeenwolf.cfg` (`DumpRuntimeDiagnostics = false` by default). Added Italian `LEGGIMI_INSTALLAZIONE.txt`, rebuilt `MonsterHighMod.dll` (`Release`, `40,960` bytes, 0 warnings / 0 errors), deployed to both `dist/ClawdeenMod_Package/` and `YandereSimulator/`, and packaged final Windows plug-and-play archive.
 - [x] **Brief #5 (Neon — Release Sign-off & Git Commit)**: Verified archive integrity (`unzip -t` OK, 51 files), recorded final `.zip` path/size/SHA256, and committed clean project tree (`src/`, `tools/`, `.sim/`, `dist/ClawdeenWolf_YanSim_Mod_v1.0.zip`) to Git.
-- [x] **Feature Sprint v1.1 (Neon — Draculaura G1 & G3)**: Expanded `MonsterHighMod` (`v1.1.0`, same GUID `com.yanmod.clawdeenwolf` for seamless Windows overwrite) to multi-character `F9` cycle (`Clawdeen G1 -> Clawdeen G3 -> Draculaura G1 -> Draculaura G3 -> Off -> Clawdeen G1`) with `F10` live reload, `[Draculaura_G1_Transforms]` / `[Draculaura_G3_Transforms]` config sections, full `PurgeExistingAttachmentChildren` multi-character cleanup, 22 pixel-aligned `1024x1024` RGBA textures (`Assets/Draculaura_G1/` & `Assets/Draculaura_G3/`), and 3 sculpted outward-wound smooth-normal `.obj` meshes (`draculaura_headband_g1.obj`: `1,180` verts / `2,292` tris; `draculaura_hat_g3.obj`: `680` verts / `1,344` tris; `heart_glasses_g3.obj`: `806` verts / `1,488` tris with double-sided translucent pink `lens_pink`). Rebuilt `MonsterHighMod.dll` (`Release`, 0 warnings / 0 errors), deployed to both `dist/ClawdeenMod_Package/` and `YandereSimulator/`, updated `LEGGIMI_INSTALLAZIONE.txt`, and packaged `dist/MonsterHigh_YanSim_Mod_v1.1.zip`.
+- [x] **Feature Sprint v1.1 (Neon — Draculaura G1 & G3)**: Expanded `MonsterHighMod` (`v1.1.0`, same GUID `com.yanmod.clawdeenwolf` for seamless Windows overwrite) to multi-character `F9` cycle (`Clawdeen G1 -> Clawdeen G3 -> Draculaura G1 -> Draculaura G3 -> Off -> Clawdeen G1`) with `F10` live reload, `[Draculaura_G1_Transforms]` / `[Draculaura_G3_Transforms]` config sections, full `PurgeExistingAttachmentChildren` multi-character cleanup, 22 pixel-aligned `1024x1024` RGBA textures (`Assets/Draculaura_G1/` & `Assets/Draculaura_G3/`), and 3 sculpted outward-wound smooth-normal `.obj` meshes (`draculaura_headband_g1.obj`: `1,180` verts / `2,292` tris; `draculaura_hat_g3.obj`: `680` verts / `1,344` tris; `heart_glasses_g3.obj`: `806` verts / `1,488` tris with double-sided translucent pink `lens_pink`).
+- [x] **Hotfix v1.1.1 (Neon — Windows Unity 6 Silent Controller Death Fix)**: Enabled `[Chainloader] HideManagerGameObject = true` in `BepInEx.cfg`, removed destructive `_harmony.UnpatchSelf()` from `Plugin.OnDestroy()`, removed `HideFlags.HideAndDontSave` from controller host in favor of standard `DontDestroyOnLoad`, subscribed statically to `SceneManager.sceneLoaded` to guarantee controller survival on every scene load, added `FindFirstObjectByType<YandereScript>()` fallback on `sceneLoaded` + 1-second periodic scan when unbound, added laptop-friendly `PageUp`/`PageDown` fallback hotkeys alongside `F9`/`F10`, and added concise `[Info]` lifecycle/hotkey/binding logs.
 
-## Final Release Artifact (Windows Plug & Play — v1.1)
-- **Path**: `/home/admin/Documenti/Apps/YANMOD/dist/MonsterHigh_YanSim_Mod_v1.1.zip`
-- **Size**: `8.5 MB` (`8,875,743` bytes compressed, 76 files, `10,854,338` bytes uncompressed)
-- **SHA256**: `6d123b55dc4d2f6e3358271fd515d7cca93c399d47f29a2d9e6c4a0534081485`
-- **Previous v1.0**: `/home/admin/Documenti/Apps/YANMOD/dist/ClawdeenWolf_YanSim_Mod_v1.0.zip` (`4.7 MB`, 51 files)
+## Final Release Artifact (Windows Plug & Play — v1.1.1)
+- **Path**: `/home/admin/Documenti/Apps/YANMOD/dist/MonsterHigh_YanSim_Mod_v1.1.1.zip`
+- **Size**: `8.5 MB` (`8,877,260` bytes compressed, 76 files)
+- **SHA256**: `8f02f7137224db69189f81592affabae90702d5190e9ef615200063a9709f91f`
+- **Previous Releases**: `v1.1` (`dist/MonsterHigh_YanSim_Mod_v1.1.zip`), `v1.0` (`dist/ClawdeenWolf_YanSim_Mod_v1.0.zip`)
 
 ---
 

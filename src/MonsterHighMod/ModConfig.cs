@@ -17,7 +17,9 @@ namespace MonsterHighMod
     public sealed class ModConfig
     {
         public ConfigEntry<KeyCode> ToggleHotkey { get; }
+        public ConfigEntry<KeyCode> FallbackToggleHotkey { get; }
         public ConfigEntry<KeyCode> ReloadHotkey { get; }
+        public ConfigEntry<KeyCode> FallbackReloadHotkey { get; }
         public ConfigEntry<ClawdeenMode> DefaultMode { get; }
         public ConfigEntry<bool> DumpRuntimeDiagnostics { get; }
         public ConfigEntry<bool> EnableLuminanceTintFallback { get; }
@@ -63,13 +65,25 @@ namespace MonsterHighMod
                 "General",
                 "ToggleHotkey",
                 KeyCode.F9,
-                "Hotkey to cycle Monster High modes: Clawdeen G1 -> Clawdeen G3 -> Draculaura G1 -> Draculaura G3 -> Off -> Clawdeen G1.");
+                "Primary hotkey to cycle Monster High modes: Clawdeen G1 -> Clawdeen G3 -> Draculaura G1 -> Draculaura G3 -> Off -> Clawdeen G1.");
+
+            FallbackToggleHotkey = config.Bind(
+                "General",
+                "FallbackToggleHotkey",
+                KeyCode.PageUp,
+                "Laptop-friendly fallback hotkey (no Fn key needed) to cycle Monster High modes.");
 
             ReloadHotkey = config.Bind(
                 "General",
                 "ReloadHotkey",
                 KeyCode.F10,
-                "Hotkey to reload this config file plus all .png textures and .obj meshes live in-game.");
+                "Primary hotkey to reload this config file plus all .png textures and .obj meshes live in-game.");
+
+            FallbackReloadHotkey = config.Bind(
+                "General",
+                "FallbackReloadHotkey",
+                KeyCode.PageDown,
+                "Laptop-friendly fallback hotkey (no Fn key needed) to reload config, PNGs, and OBJ meshes.");
 
             DefaultMode = config.Bind(
                 "General",

@@ -5,6 +5,7 @@ using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace MonsterHighMod
 {
@@ -13,7 +14,7 @@ namespace MonsterHighMod
     {
         public const string PluginGuid = "com.yanmod.clawdeenwolf";
         public const string PluginName = "Monster High Mod (Clawdeen & Draculaura G1+G3)";
-        public const string PluginVersion = "1.1.0";
+        public const string PluginVersion = "1.1.1";
 
         internal static Plugin Instance { get; private set; }
         internal static ManualLogSource Log { get; private set; }
@@ -21,8 +22,9 @@ namespace MonsterHighMod
         internal static string PluginRootDir { get; private set; }
         internal static string AssetsRootDir { get; private set; }
 
-        private Harmony _harmony;
-        private GameObject _controllerHost;
+        private static Harmony _harmony;
+        private static GameObject _controllerHost;
+        private static bool _sceneHookRegistered;
 
         private void Awake()
         {
@@ -42,10 +44,19 @@ namespace MonsterHighMod
                 AssetsRootDir = Path.Combine(PluginRootDir, "Assets");
                 Settings = new ModConfig(Config);
 
-                _harmony = new Harmony(PluginGuid);
-                _harmony.PatchAll(Assembly.GetExecutingAssembly());
+                if (_harmony == null)
+                {
+                    _harmony = new Harmony(PluginGuid);
+                    _harmony.PatchAll(Assembly.GetExecutingAssembly());
+                }
 
-                CreateControllerHost();
+                if (!_sceneHookRegistered)
+                {
+                    SceneManager.sceneLoaded += OnSceneLoaded;
+                    _sceneHookRegistered = true;
+                }
+
+                EnsureControllerAlive("Plugin.Awake");
 
                 Log.LogInfo($"{PluginName} v{PluginVersion} initialized. AssetsDir={AssetsRootDir}");
             }
@@ -55,27 +66,43 @@ namespace MonsterHighMod
             }
         }
 
-        private void CreateControllerHost()
+        internal static void EnsureControllerAlive(string reason)
         {
-            if (_controllerHost != null)
-                return;
+            try
+            {
+                if (ClawdeenController.Instance != null && _controllerHost != null)
+                    return;
 
-            _controllerHost = new GameObject("MonsterHighMod_ClawdeenController");
-            _controllerHost.hideFlags = HideFlags.HideAndDontSave;
-            DontDestroyOnLoad(_controllerHost);
-            _controllerHost.AddComponent<ClawdeenController>();
+                _controllerHost = new GameObject("MonsterHighMod_Controller");
+                DontDestroyOnLoad(_controllerHost);
+                _controllerHost.AddComponent<ClawdeenController>();
+                Log?.LogInfo($"[Plugin] Created MonsterHighMod_Controller ({reason}).");
+            }
+            catch (Exception ex)
+            {
+                Log?.LogError($"[Plugin] Failed creating controller ({reason}): {ex}");
+            }
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            try
+            {
+                Log?.LogInfo($"[Plugin] Scene loaded: '{scene.name}' (mode={mode})");
+                EnsureControllerAlive($"SceneLoaded:{scene.name}");
+                ClawdeenController.Instance?.OnSceneLoaded(scene);
+            }
+            catch (Exception ex)
+            {
+                Log?.LogError($"[Plugin] OnSceneLoaded error: {ex}");
+            }
         }
 
         private void OnDestroy()
         {
-            try
-            {
-                _harmony?.UnpatchSelf();
-            }
-            catch (Exception ex)
-            {
-                Log?.LogWarning($"Error unpatching Harmony on destroy: {ex.Message}");
-            }
+            // Do NOT unpatch Harmony here: on Unity 6, if BepInEx's manager object is ever
+            // recreated or torn down during early boot, unpatching would silently kill all hooks.
+            Log?.LogWarning("[Plugin] Plugin MonoBehaviour OnDestroy fired (keeping Harmony patches and SceneManager.sceneLoaded active).");
         }
     }
 }

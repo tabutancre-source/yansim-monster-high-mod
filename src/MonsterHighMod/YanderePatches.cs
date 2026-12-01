@@ -12,7 +12,8 @@ namespace MonsterHighMod
         {
             try
             {
-                ClawdeenController.Instance?.OnYandereStart(__instance);
+                Plugin.EnsureControllerAlive("Harmony.YandereScript.Start");
+                ClawdeenController.Instance?.OnYandereStart(__instance, "Harmony.Start");
             }
             catch (Exception ex)
             {
@@ -26,6 +27,7 @@ namespace MonsterHighMod
         {
             try
             {
+                Plugin.EnsureControllerAlive("Harmony.ChangeSchoolwear");
                 ClawdeenController.Instance?.OnYandereSchoolwearChanged(__instance);
             }
             catch (Exception ex)
@@ -40,6 +42,7 @@ namespace MonsterHighMod
         {
             try
             {
+                Plugin.EnsureControllerAlive("Harmony.UpdateHair");
                 ClawdeenController.Instance?.OnYandereHairUpdated(__instance);
             }
             catch (Exception ex)
