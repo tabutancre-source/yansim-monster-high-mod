@@ -1,7 +1,7 @@
 # STATE — Project Status, Audit Findings & Technical Registry
 
 ## Current Phase
-- **Active Phase**: `HOTFIX v1.1.1 COMPLETE — WINDOWS UNITY 6 CONTROLLER LIFECYCLE FIXED`
+- **Active Phase**: `VISUAL OVERHAUL v1.2.0 COMPLETE — TEMPLATE-PRESERVING RECOLOR + FIXED EARS + F8 HAIRSTYLE CYCLER`
 - **Lead Architect**: Carbon | **Implementation Agent**: Neon
 
 ## Sprint Roadmap
@@ -12,12 +12,13 @@
 - [x] **Brief #5 (Neon — Release Sign-off & Git Commit)**: Verified archive integrity (`unzip -t` OK, 51 files), recorded final `.zip` path/size/SHA256, and committed clean project tree (`src/`, `tools/`, `.sim/`, `dist/ClawdeenWolf_YanSim_Mod_v1.0.zip`) to Git.
 - [x] **Feature Sprint v1.1 (Neon — Draculaura G1 & G3)**: Expanded `MonsterHighMod` (`v1.1.0`, same GUID `com.yanmod.clawdeenwolf` for seamless Windows overwrite) to multi-character `F9` cycle (`Clawdeen G1 -> Clawdeen G3 -> Draculaura G1 -> Draculaura G3 -> Off -> Clawdeen G1`) with `F10` live reload, `[Draculaura_G1_Transforms]` / `[Draculaura_G3_Transforms]` config sections, full `PurgeExistingAttachmentChildren` multi-character cleanup, 22 pixel-aligned `1024x1024` RGBA textures (`Assets/Draculaura_G1/` & `Assets/Draculaura_G3/`), and 3 sculpted outward-wound smooth-normal `.obj` meshes (`draculaura_headband_g1.obj`: `1,180` verts / `2,292` tris; `draculaura_hat_g3.obj`: `680` verts / `1,344` tris; `heart_glasses_g3.obj`: `806` verts / `1,488` tris with double-sided translucent pink `lens_pink`).
 - [x] **Hotfix v1.1.1 (Neon — Windows Unity 6 Silent Controller Death Fix)**: Enabled `[Chainloader] HideManagerGameObject = true` in `BepInEx.cfg`, removed destructive `_harmony.UnpatchSelf()` from `Plugin.OnDestroy()`, removed `HideFlags.HideAndDontSave` from controller host in favor of standard `DontDestroyOnLoad`, subscribed statically to `SceneManager.sceneLoaded` to guarantee controller survival on every scene load, added `FindFirstObjectByType<YandereScript>()` fallback on `sceneLoaded` + 1-second periodic scan when unbound, added laptop-friendly `PageUp`/`PageDown` fallback hotkeys alongside `F9`/`F10`, and added concise `[Info]` lifecycle/hotkey/binding logs.
+- [x] **Visual Overhaul Sprint v1.2.0 (Neon — Template-Preserving Recolor + Ear/Hair Fixes)**: Rewrote `generate_clawdeen_assets.py` and `generate_draculaura_assets.py` using luminance-preserving template recoloring directly over `StreamingAssets/*Template.png` (preserving 100% of Ayano's white sclera, black eyelashes, nose shadow, mouth linework, and facial shading; warm rich amber-brown Clawdeen / pastel pale pink Draculaura skin; luminance-graded golden-amber / rosy pink-violet irises; clean espresso-brown / subtle blurred-lowlight / soft-blended pink hair; zero crude PIL leopard circles or neon-pink bows). Fixed washed-out white 3D accessories by switching `ResolveAccessoryShader()` from YanSim's custom overlay shader to `Standard` (`_Metallic=0, _Glossiness=0.1` for matte fur/fabric, `_MainTex` explicitly bound), scaled up and raised `WolfEars` (`Y=0.165, Scale=1.6`) + Draculaura headband/hat/glasses defaults. Added live `F8` / `Home` in-game hairstyle cycler (`[MonsterHighMod] Hairstyle ID: X / N`). Rebuilt `MonsterHighMod.dll` (`v1.2.0`, 0 warnings / 0 errors) and packaged `MonsterHigh_YanSim_Mod_v1.2.0.zip`.
 
-## Final Release Artifact (Windows Plug & Play — v1.1.1)
-- **Path**: `/home/admin/Documenti/Apps/YANMOD/dist/MonsterHigh_YanSim_Mod_v1.1.1.zip`
-- **Size**: `8.5 MB` (`8,877,260` bytes compressed, 76 files)
-- **SHA256**: `8f02f7137224db69189f81592affabae90702d5190e9ef615200063a9709f91f`
-- **Previous Releases**: `v1.1` (`dist/MonsterHigh_YanSim_Mod_v1.1.zip`), `v1.0` (`dist/ClawdeenWolf_YanSim_Mod_v1.0.zip`)
+## Final Release Artifact (Windows Plug & Play — v1.2.0)
+- **Path**: `/home/admin/Documenti/Apps/YANMOD/dist/MonsterHigh_YanSim_Mod_v1.2.0.zip`
+- **Size**: `7.9 MB` (`8,307,414` bytes compressed, 76 files)
+- **SHA256**: `dd4e26a742fc441af96cf7e69065d11546287a1d4207785b4d5b4dac3b9ea392`
+- **Previous Releases**: `v1.1.1` (`dist/MonsterHigh_YanSim_Mod_v1.1.1.zip`), `v1.1` (`dist/MonsterHigh_YanSim_Mod_v1.1.zip`), `v1.0` (`dist/ClawdeenWolf_YanSim_Mod_v1.0.zip`)
 
 ---
 

@@ -132,7 +132,10 @@ namespace MonsterHighMod
             string reloadKeys = Plugin.Settings != null
                 ? $"{Plugin.Settings.ReloadHotkey.Value}/{Plugin.Settings.FallbackReloadHotkey.Value}"
                 : "F10/PageDown";
-            Plugin.Log?.LogInfo($"[ClawdeenController] Alive (Start fired). DefaultMode={_currentMode}, Cycle={toggleKeys}, Reload={reloadKeys}");
+            string hairKeys = Plugin.Settings != null
+                ? $"{Plugin.Settings.HairstyleHotkey.Value}/{Plugin.Settings.FallbackHairstyleHotkey.Value}"
+                : "F8/Home";
+            Plugin.Log?.LogInfo($"[ClawdeenController] Alive (Start fired). DefaultMode={_currentMode}, Cycle={toggleKeys}, Reload={reloadKeys}, Hair={hairKeys}");
             TryFindAndBindYandere("Controller.Start");
         }
 
@@ -254,6 +257,8 @@ namespace MonsterHighMod
                 KeyCode fallbackToggle = Plugin.Settings.FallbackToggleHotkey.Value;
                 KeyCode primaryReload = Plugin.Settings.ReloadHotkey.Value;
                 KeyCode fallbackReload = Plugin.Settings.FallbackReloadHotkey.Value;
+                KeyCode primaryHair = Plugin.Settings.HairstyleHotkey.Value;
+                KeyCode fallbackHair = Plugin.Settings.FallbackHairstyleHotkey.Value;
 
                 if (Input.GetKeyDown(primaryToggle))
                 {
@@ -274,6 +279,16 @@ namespace MonsterHighMod
                 {
                     Plugin.Log?.LogInfo($"[ClawdeenController] Hotkey pressed: {fallbackReload}");
                     ReloadConfigAndAssets();
+                }
+                else if (Input.GetKeyDown(primaryHair))
+                {
+                    Plugin.Log?.LogInfo($"[ClawdeenController] Hotkey pressed: {primaryHair}");
+                    CycleHairstyle();
+                }
+                else if (fallbackHair != KeyCode.None && fallbackHair != primaryHair && Input.GetKeyDown(fallbackHair))
+                {
+                    Plugin.Log?.LogInfo($"[ClawdeenController] Hotkey pressed: {fallbackHair}");
+                    CycleHairstyle();
                 }
             }
             catch (Exception ex)
@@ -481,6 +496,56 @@ namespace MonsterHighMod
                 ClawdeenMode.DraculauraG3 => "Draculaura G3 (Modern Reboot)",
                 _ => "Vanilla Ayano (Mod Off)"
             };
+        }
+
+        public void CycleHairstyle()
+        {
+            try
+            {
+                if (_activeYandere == null)
+                {
+                    TryFindAndBindYandere("CycleHairstyle");
+                }
+
+                if (_activeYandere == null || _activeYandere.Hairstyles == null || _activeYandere.Hairstyles.Length == 0)
+                {
+                    ShowToast("[MonsterHighMod] Hairstyles unavailable");
+                    return;
+                }
+
+                int total = _activeYandere.Hairstyles.Length;
+                int start = _activeYandere.Hairstyle;
+                if (start < 0 || start >= total)
+                    start = 0;
+
+                int next = (start + 1) % total;
+                for (int step = 0; step < total; step++)
+                {
+                    int candidate = (start + 1 + step) % total;
+                    if (_activeYandere.Hairstyles[candidate] != null)
+                    {
+                        next = candidate;
+                        break;
+                    }
+                }
+
+                _activeYandere.Hairstyle = next;
+                _activeYandere.UpdateHair();
+                _lastHairstyle = _activeYandere.Hairstyle;
+                ApplyHairTextures(_activeYandere);
+
+                string hairName = _activeYandere.Hairstyles[next] != null
+                    ? _activeYandere.Hairstyles[next].name
+                    : "None";
+                string msg = $"[MonsterHighMod] Hairstyle ID: {next} / {total}";
+                ShowToast(msg);
+                Plugin.Log?.LogInfo($"{msg} (Object='{hairName}')");
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogWarning($"[ClawdeenController] CycleHairstyle failed: {ex.Message}");
+                ShowToast("[MonsterHighMod] Hairstyle switch failed");
+            }
         }
 
         public void ReloadConfigAndAssets()
@@ -1062,49 +1127,49 @@ namespace MonsterHighMod
 
             if (_earsG1Obj != null)
             {
-                _earsG1Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.G1EarsPosition.Value, new Vector3(0f, 0.115f, 0.005f));
+                _earsG1Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.G1EarsPosition.Value, new Vector3(0f, 0.165f, 0.006f));
                 _earsG1Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.G1EarsRotation.Value, Vector3.zero);
-                _earsG1Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.G1EarsScale.Value, Vector3.one);
+                _earsG1Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.G1EarsScale.Value, new Vector3(1.6f, 1.6f, 1.6f));
                 _earsG1Obj.SetActive(_currentMode == ClawdeenMode.G1);
             }
 
             if (_earsG3Obj != null)
             {
-                _earsG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.G3EarsPosition.Value, new Vector3(0f, 0.115f, 0.005f));
+                _earsG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.G3EarsPosition.Value, new Vector3(0f, 0.165f, 0.006f));
                 _earsG3Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.G3EarsRotation.Value, Vector3.zero);
-                _earsG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.G3EarsScale.Value, Vector3.one);
+                _earsG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.G3EarsScale.Value, new Vector3(1.6f, 1.6f, 1.6f));
                 _earsG3Obj.SetActive(_currentMode == ClawdeenMode.G3);
             }
 
             if (_glassesG3Obj != null)
             {
-                _glassesG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.G3GlassesPosition.Value, new Vector3(0f, 0.068f, 0.072f));
+                _glassesG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.G3GlassesPosition.Value, new Vector3(0f, 0.068f, 0.080f));
                 _glassesG3Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.G3GlassesRotation.Value, Vector3.zero);
-                _glassesG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.G3GlassesScale.Value, Vector3.one);
+                _glassesG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.G3GlassesScale.Value, new Vector3(1.05f, 1.05f, 1.05f));
                 _glassesG3Obj.SetActive(_currentMode == ClawdeenMode.G3);
             }
 
             if (_dracHeadbandG1Obj != null)
             {
-                _dracHeadbandG1Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG1HeadbandPosition.Value, new Vector3(0f, 0.108f, 0.004f));
+                _dracHeadbandG1Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG1HeadbandPosition.Value, new Vector3(0f, 0.148f, 0.006f));
                 _dracHeadbandG1Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.DracG1HeadbandRotation.Value, Vector3.zero);
-                _dracHeadbandG1Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG1HeadbandScale.Value, Vector3.one);
+                _dracHeadbandG1Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG1HeadbandScale.Value, new Vector3(1.15f, 1.15f, 1.15f));
                 _dracHeadbandG1Obj.SetActive(_currentMode == ClawdeenMode.DraculauraG1);
             }
 
             if (_dracHatG3Obj != null)
             {
-                _dracHatG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG3HatPosition.Value, new Vector3(0.018f, 0.128f, -0.004f));
+                _dracHatG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG3HatPosition.Value, new Vector3(0.022f, 0.172f, -0.004f));
                 _dracHatG3Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.DracG3HatRotation.Value, new Vector3(-6f, 0f, -14f));
-                _dracHatG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG3HatScale.Value, Vector3.one);
+                _dracHatG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG3HatScale.Value, new Vector3(1.25f, 1.25f, 1.25f));
                 _dracHatG3Obj.SetActive(_currentMode == ClawdeenMode.DraculauraG3);
             }
 
             if (_dracHeartGlassesG3Obj != null)
             {
-                _dracHeartGlassesG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG3HeartGlassesPosition.Value, new Vector3(0f, 0.068f, 0.072f));
+                _dracHeartGlassesG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG3HeartGlassesPosition.Value, new Vector3(0f, 0.068f, 0.080f));
                 _dracHeartGlassesG3Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.DracG3HeartGlassesRotation.Value, Vector3.zero);
-                _dracHeartGlassesG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG3HeartGlassesScale.Value, Vector3.one);
+                _dracHeartGlassesG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG3HeartGlassesScale.Value, new Vector3(1.05f, 1.05f, 1.05f));
                 _dracHeartGlassesG3Obj.SetActive(_currentMode == ClawdeenMode.DraculauraG3);
             }
         }
@@ -1157,50 +1222,40 @@ namespace MonsterHighMod
                 else if (lower.Contains("pink_frame") || lower.Contains("heart_frame"))
                 {
                     mat.color = mainTex != null ? Color.white : new Color(0.96f, 0.24f, 0.58f, 1f);
-                    if (mainTex != null)
-                        mat.mainTexture = mainTex;
-                    if (mat.HasProperty("_Glossiness"))
-                        mat.SetFloat("_Glossiness", 0.78f);
+                    BindMainTexture(mat, mainTex);
+                    SetSurfaceFinish(mat, metallic: 0.10f, glossiness: 0.72f);
                 }
                 else if (lower.Contains("gold") || lower.Contains("hoop") || lower.Contains("metal") || lower.Contains("frame"))
                 {
-                    mat.color = new Color(0.98f, 0.80f, 0.28f, 1f);
+                    mat.color = new Color(0.96f, 0.76f, 0.22f, 1f);
                     if (mainTex != null && lower.Contains("frame"))
-                        mat.mainTexture = mainTex;
-                    if (mat.HasProperty("_Metallic"))
-                        mat.SetFloat("_Metallic", 0.75f);
-                    if (mat.HasProperty("_Glossiness"))
-                        mat.SetFloat("_Glossiness", 0.72f);
+                        BindMainTexture(mat, mainTex);
+                    SetSurfaceFinish(mat, metallic: 0.72f, glossiness: 0.68f);
                 }
                 else if (lower.Contains("pink") || lower.Contains("ribbon"))
                 {
                     mat.color = mainTex != null ? Color.white : new Color(0.96f, 0.22f, 0.56f, 1f);
-                    if (mainTex != null)
-                        mat.mainTexture = mainTex;
+                    BindMainTexture(mat, mainTex);
+                    SetSurfaceFinish(mat, metallic: 0.0f, glossiness: 0.20f);
                 }
                 else if (lower.Contains("emblem") || lower.Contains("silver"))
                 {
                     mat.color = mainTex != null ? Color.white : new Color(0.88f, 0.82f, 0.90f, 1f);
-                    if (mainTex != null)
-                        mat.mainTexture = mainTex;
-                    if (mat.HasProperty("_Metallic"))
-                        mat.SetFloat("_Metallic", 0.65f);
-                    if (mat.HasProperty("_Glossiness"))
-                        mat.SetFloat("_Glossiness", 0.70f);
+                    BindMainTexture(mat, mainTex);
+                    SetSurfaceFinish(mat, metallic: 0.65f, glossiness: 0.70f);
                 }
                 else if (lower.Contains("inner"))
                 {
-                    mat.color = Color.white;
-                    if (mainTex != null)
-                        mat.mainTexture = mainTex;
-                    else
-                        mat.color = new Color(0.85f, 0.56f, 0.58f, 1f);
+                    mat.color = mainTex != null ? Color.white : new Color(0.85f, 0.56f, 0.58f, 1f);
+                    BindMainTexture(mat, mainTex);
+                    SetSurfaceFinish(mat, metallic: 0.0f, glossiness: 0.10f);
                 }
                 else
                 {
+                    // Matte fur / velvet / fabric — never wash out to white!
                     mat.color = mainTex != null ? Color.white : fallbackColor;
-                    if (mainTex != null)
-                        mat.mainTexture = mainTex;
+                    BindMainTexture(mat, mainTex);
+                    SetSurfaceFinish(mat, metallic: 0.0f, glossiness: 0.10f);
                 }
 
                 mats[i] = mat;
@@ -1208,6 +1263,27 @@ namespace MonsterHighMod
 
             renderer.sharedMaterials = mats;
             return go;
+        }
+
+        private static void BindMainTexture(Material mat, Texture2D tex)
+        {
+            if (mat == null || tex == null)
+                return;
+            mat.mainTexture = tex;
+            if (mat.HasProperty("_MainTex"))
+                mat.SetTexture("_MainTex", tex);
+        }
+
+        private static void SetSurfaceFinish(Material mat, float metallic, float glossiness)
+        {
+            if (mat == null)
+                return;
+            if (mat.HasProperty("_Metallic"))
+                mat.SetFloat("_Metallic", metallic);
+            if (mat.HasProperty("_Glossiness"))
+                mat.SetFloat("_Glossiness", glossiness);
+            if (mat.HasProperty("_Smoothness"))
+                mat.SetFloat("_Smoothness", glossiness);
         }
 
         private static Transform ResolveHeadTransform(YandereScript yandere)
@@ -1220,17 +1296,21 @@ namespace MonsterHighMod
 
         private static Shader ResolveAccessoryShader(YandereScript yandere)
         {
-            if (yandere != null && yandere.MyRenderer != null &&
-                yandere.MyRenderer.sharedMaterials != null &&
-                yandere.MyRenderer.sharedMaterials.Length > 0 &&
-                yandere.MyRenderer.sharedMaterials[0] != null &&
-                yandere.MyRenderer.sharedMaterials[0].shader != null)
-            {
-                return yandere.MyRenderer.sharedMaterials[0].shader;
-            }
-
+            // Prefer Standard (with metallic=0, glossiness=0.1 for matte fur/fabric) or Diffuse/Unlit
+            // rather than YanSim's custom character shader which washes out to white without custom ramp props.
             Shader std = Shader.Find("Standard");
-            return std != null ? std : Shader.Find("Sprites/Default");
+            if (std != null)
+                return std;
+
+            Shader diff = Shader.Find("Legacy Shaders/Diffuse");
+            if (diff != null)
+                return diff;
+
+            Shader unlit = Shader.Find("Unlit/Texture");
+            if (unlit != null)
+                return unlit;
+
+            return Shader.Find("Sprites/Default");
         }
 
         private void CleanupAttachments()

@@ -20,6 +20,8 @@ namespace MonsterHighMod
         public ConfigEntry<KeyCode> FallbackToggleHotkey { get; }
         public ConfigEntry<KeyCode> ReloadHotkey { get; }
         public ConfigEntry<KeyCode> FallbackReloadHotkey { get; }
+        public ConfigEntry<KeyCode> HairstyleHotkey { get; }
+        public ConfigEntry<KeyCode> FallbackHairstyleHotkey { get; }
         public ConfigEntry<ClawdeenMode> DefaultMode { get; }
         public ConfigEntry<bool> DumpRuntimeDiagnostics { get; }
         public ConfigEntry<bool> EnableLuminanceTintFallback { get; }
@@ -85,6 +87,18 @@ namespace MonsterHighMod
                 KeyCode.PageDown,
                 "Laptop-friendly fallback hotkey (no Fn key needed) to reload config, PNGs, and OBJ meshes.");
 
+            HairstyleHotkey = config.Bind(
+                "General",
+                "HairstyleHotkey",
+                KeyCode.F8,
+                "Primary hotkey to cycle through YandereScript.Hairstyles live in-game and re-apply the active character's hair texture.");
+
+            FallbackHairstyleHotkey = config.Bind(
+                "General",
+                "FallbackHairstyleHotkey",
+                KeyCode.Home,
+                "Laptop-friendly fallback hotkey (no Fn key needed) to cycle hairstyles live in-game.");
+
             DefaultMode = config.Bind(
                 "General",
                 "DefaultMode",
@@ -113,7 +127,7 @@ namespace MonsterHighMod
             G1EarsPosition = config.Bind(
                 "G1_Transforms",
                 "WolfEarsPosition",
-                "0.000, 0.115, 0.005",
+                "0.000, 0.165, 0.006",
                 "Local position (x, y, z) of WolfEars_G1 relative to YandereScript.Head.");
 
             G1EarsRotation = config.Bind(
@@ -125,20 +139,20 @@ namespace MonsterHighMod
             G1EarsScale = config.Bind(
                 "G1_Transforms",
                 "WolfEarsScale",
-                "1.000, 1.000, 1.000",
+                "1.600, 1.600, 1.600",
                 "Local scale (x, y, z) of WolfEars_G1.");
 
             G1HairstyleId = config.Bind(
                 "G1_Transforms",
                 "HairstyleId",
                 -1,
-                "Optional YandereScript.Hairstyle index override for Clawdeen G1 (-1 keeps Ayano's current hairstyle).");
+                "Optional YandereScript.Hairstyle index override for Clawdeen G1 (-1 keeps current hairstyle; press F8 in-game to cycle and find your favorite ID).");
 
             // Clawdeen G3 Wolf Ears & Glasses
             G3EarsPosition = config.Bind(
                 "G3_Transforms",
                 "WolfEarsPosition",
-                "0.000, 0.115, 0.005",
+                "0.000, 0.165, 0.006",
                 "Local position (x, y, z) of WolfEars_G3 relative to YandereScript.Head.");
 
             G3EarsRotation = config.Bind(
@@ -150,13 +164,13 @@ namespace MonsterHighMod
             G3EarsScale = config.Bind(
                 "G3_Transforms",
                 "WolfEarsScale",
-                "1.000, 1.000, 1.000",
+                "1.600, 1.600, 1.600",
                 "Local scale (x, y, z) of WolfEars_G3.");
 
             G3GlassesPosition = config.Bind(
                 "G3_Transforms",
                 "GlassesPosition",
-                "0.000, 0.068, 0.072",
+                "0.000, 0.068, 0.080",
                 "Local position (x, y, z) of Glasses_G3 relative to YandereScript.Head.");
 
             G3GlassesRotation = config.Bind(
@@ -168,20 +182,20 @@ namespace MonsterHighMod
             G3GlassesScale = config.Bind(
                 "G3_Transforms",
                 "GlassesScale",
-                "1.000, 1.000, 1.000",
+                "1.050, 1.050, 1.050",
                 "Local scale (x, y, z) of Glasses_G3.");
 
             G3HairstyleId = config.Bind(
                 "G3_Transforms",
                 "HairstyleId",
                 -1,
-                "Optional YandereScript.Hairstyle index override for Clawdeen G3 (-1 keeps Ayano's current hairstyle).");
+                "Optional YandereScript.Hairstyle index override for Clawdeen G3 (-1 keeps current hairstyle; press F8 in-game to cycle and find your favorite ID).");
 
             // Draculaura G1 Headband & Hair
             DracG1HeadbandPosition = config.Bind(
                 "Draculaura_G1_Transforms",
                 "HeadbandPosition",
-                "0.000, 0.108, 0.004",
+                "0.000, 0.148, 0.006",
                 "Local position (x, y, z) of DraculauraHeadband_G1 relative to YandereScript.Head.");
 
             DracG1HeadbandRotation = config.Bind(
@@ -193,20 +207,20 @@ namespace MonsterHighMod
             DracG1HeadbandScale = config.Bind(
                 "Draculaura_G1_Transforms",
                 "HeadbandScale",
-                "1.000, 1.000, 1.000",
+                "1.150, 1.150, 1.150",
                 "Local scale (x, y, z) of DraculauraHeadband_G1.");
 
             DracG1HairstyleId = config.Bind(
                 "Draculaura_G1_Transforms",
                 "HairstyleId",
                 -1,
-                "Optional YandereScript.Hairstyle index override for Draculaura G1 (-1 keeps current; set a twintail/long-hair ID if desired).");
+                "Optional YandereScript.Hairstyle index override for Draculaura G1 (-1 keeps current; press F8 in-game to cycle).");
 
             // Draculaura G3 Mini Beret-Hat, Heart Glasses & Hair
             DracG3HatPosition = config.Bind(
                 "Draculaura_G3_Transforms",
                 "HatPosition",
-                "0.018, 0.128, -0.004",
+                "0.022, 0.172, -0.004",
                 "Local position (x, y, z) of DraculauraHat_G3 relative to YandereScript.Head.");
 
             DracG3HatRotation = config.Bind(
@@ -218,13 +232,13 @@ namespace MonsterHighMod
             DracG3HatScale = config.Bind(
                 "Draculaura_G3_Transforms",
                 "HatScale",
-                "1.000, 1.000, 1.000",
+                "1.250, 1.250, 1.250",
                 "Local scale (x, y, z) of DraculauraHat_G3.");
 
             DracG3HeartGlassesPosition = config.Bind(
                 "Draculaura_G3_Transforms",
                 "HeartGlassesPosition",
-                "0.000, 0.068, 0.072",
+                "0.000, 0.068, 0.080",
                 "Local position (x, y, z) of DraculauraHeartGlasses_G3 relative to YandereScript.Head.");
 
             DracG3HeartGlassesRotation = config.Bind(
@@ -236,14 +250,14 @@ namespace MonsterHighMod
             DracG3HeartGlassesScale = config.Bind(
                 "Draculaura_G3_Transforms",
                 "HeartGlassesScale",
-                "1.000, 1.000, 1.000",
+                "1.050, 1.050, 1.050",
                 "Local scale (x, y, z) of DraculauraHeartGlasses_G3.");
 
             DracG3HairstyleId = config.Bind(
                 "Draculaura_G3_Transforms",
                 "HairstyleId",
                 -1,
-                "Optional YandereScript.Hairstyle index override for Draculaura G3 (-1 keeps current; set a long-hair/twintail ID if desired).");
+                "Optional YandereScript.Hairstyle index override for Draculaura G3 (-1 keeps current; press F8 in-game to cycle).");
         }
 
         public void Reload()

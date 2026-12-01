@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """
-Pixel-Aligned Draculaura (G1 + G3) Texture Generator for Yandere Simulator.
+v1.2.0 Template-Preserving Draculaura (G1 + G3) Texture Generator for Yandere Simulator.
 
-Reads official UV layout templates from YandereSimulator_Data/StreamingAssets/
-to extract exact UV island coordinates and fold/pleat shading, then synthesizes
-100% custom Draculaura G1 (Classic 2010) & G3 (Modern Reboot) 1024x1024 RGBA PNGs into:
-  dist/ClawdeenMod_Package/BepInEx/plugins/MonsterHighMod/Assets/Draculaura_G1/
-  dist/ClawdeenMod_Package/BepInEx/plugins/MonsterHighMod/Assets/Draculaura_G3/
+Uses official YandereSimulator_Data/StreamingAssets/*Template.png as the pixel-accurate base
+and applies luminance-preserving RGB color grading:
+  - face.png: Preserves Ayano's exact white sclera, eyelashes, nose shadow, mouth linework,
+              and anime facial shading; shifts ONLY skin pixels to soft pastel pale pink,
+              tints ONLY greyscale iris pixels to rosy pink-violet, adds subtle Gaussian-blurred
+              dusty-rose eyeshadow, soft crimson lip tint, and ONE tiny clean hot-pink cheek heart.
+  - hair.png: Preserves HairTemplate.png strand highlights & shadows; deep jet-black base
+              with clean, soft-blended hot-pink (G1) or pastel-pink (G3) sections.
+  - outfits : Crisp gothic black + hot pink + white collar/trim (G1) and gothic black +
+              blush pink + subtle clean accents (G3), preserving all original fabric folds.
 
-Clawdeen Wolf's Assets/G1/ and Assets/G3/ are left completely untouched.
 Uses only Python stdlib + Pillow (PIL).
 """
 
@@ -20,7 +24,6 @@ STREAMING_DIR = "/home/admin/Documenti/Apps/YANMOD/YandereSimulator/YandereSimul
 ASSETS_ROOT = "/home/admin/Documenti/Apps/YANMOD/dist/ClawdeenMod_Package/BepInEx/plugins/MonsterHighMod/Assets"
 SIZE = 1024
 
-# Official Ayano template reference skin tone
 REF_SKIN = (242.0, 206.0, 181.0)
 REF_SKIN_LUM = 0.299 * REF_SKIN[0] + 0.587 * REF_SKIN[1] + 0.114 * REF_SKIN[2]
 
@@ -31,42 +34,51 @@ def hex_rgb(h):
 
 
 def clamp_byte(v):
-    return 0 if v < 0 else (255 if v > 255 else int(v))
+    return 0 if v < 0 else (255 if v > 255 else int(round(v)))
 
 
 def blend_rgb(c1, c2, t):
     t = max(0.0, min(1.0, t))
     return (
-        int(c1[0] * (1.0 - t) + c2[0] * t),
-        int(c1[1] * (1.0 - t) + c2[1] * t),
-        int(c1[2] * (1.0 - t) + c2[2] * t),
+        clamp_byte(c1[0] * (1.0 - t) + c2[0] * t),
+        clamp_byte(c1[1] * (1.0 - t) + c2[1] * t),
+        clamp_byte(c1[2] * (1.0 - t) + c2[2] * t),
     )
 
 
-def is_ayano_skin(r, g, b):
-    """Detects Ayano's warm peach skin pixels on official YanSim templates."""
-    if r < 145 or g < 95 or b < 75:
-        return False
-    if not (r >= g and g >= b):
-        return False
+def skin_likeness(r, g, b):
+    """Smooth weight [0.0, 1.0] for Ayano's peach skin (preserves sclera, highlights, dark linework)."""
+    mx = max(r, g, b)
+    if mx < 85:
+        return 0.0
+    if not (r >= g - 2 and g >= b - 2):
+        return 0.0
     diff_rb = r - b
     diff_rg = r - g
-    return 14 <= diff_rb <= 105 and 6 <= diff_rg <= 65
+    if diff_rb < 10 or diff_rb > 115 or diff_rg > 75:
+        return 0.0
+    sat_w = min(1.0, max(0.0, (diff_rb - 10.0) / 14.0))
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    lum_w = min(1.0, max(0.0, (lum - 95.0) / 55.0))
+    return sat_w * lum_w
+
+
+def is_ayano_skin(r, g, b):
+    return skin_likeness(r, g, b) > 0.35
 
 
 def is_white_fabric(r, g, b):
-    """Detects white/grey blouse or underwear pixels (low saturation, high brightness)."""
     mx = max(r, g, b)
     mn = min(r, g, b)
     return mx > 165 and (mx - mn) < 22
 
 
 def map_skin_pixel(r, g, b, target_base, target_shadow):
-    """Remaps an Ayano skin pixel to Draculaura's pale pastel-pink vampire skin while preserving AO."""
+    """Luminance-preserving skin recolor to Draculaura's soft pastel pale pink."""
     lum = 0.299 * r + 0.587 * g + 0.114 * b
     ratio = lum / REF_SKIN_LUM
-    warmth = max(0.0, min(1.0, ((r - g) - 32.0) / 45.0))
-    base = blend_rgb(target_base, target_shadow, warmth * 0.60)
+    warmth = max(0.0, min(1.0, ((r - g) - 30.0) / 42.0))
+    base = blend_rgb(target_base, target_shadow, warmth * 0.55)
     scale = max(0.55, min(1.08, ratio ** 0.85))
     return (
         clamp_byte(base[0] * scale),
@@ -76,7 +88,6 @@ def map_skin_pixel(r, g, b, target_base, target_shadow):
 
 
 def map_fabric_pixel(r, g, b, target_rgb, contrast=1.05, floor=0.30, ref_lum=0.68):
-    """Preserves original template fabric folds/pleats while recoloring to target_rgb."""
     lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
     factor = max(floor, min(1.25, (lum / ref_lum) ** contrast))
     return (
@@ -86,79 +97,24 @@ def map_fabric_pixel(r, g, b, target_rgb, contrast=1.05, floor=0.30, ref_lum=0.6
     )
 
 
-def get_palette(gen):
-    if gen == "G1":
-        return {
-            "dir_name": "Draculaura_G1",
-            "skin_base": hex_rgb("#F7D4E1"),
-            "skin_shadow": hex_rgb("#DEA8BC"),
-            "eye_outer": hex_rgb("#9B2888"),
-            "eye_mid": hex_rgb("#F252A6"),
-            "eye_glow": hex_rgb("#FFB6DC"),
-            "eyeshadow": hex_rgb("#F564AD"),
-            "eyeshadow_deep": hex_rgb("#781A52"),
-            "lip_color": hex_rgb("#C4194E"),
-            "lip_gloss": hex_rgb("#FF7EA6"),
-            "heart_color": hex_rgb("#FF1E84"),
-            "brow_color": hex_rgb("#1A0D16"),
-            # G1 Classic 2010: Hot-pink Victorian vest, white lace jabot, black fishnet, crisp white skirt
-            "skirt_base": hex_rgb("#F4F0F6"),
-            "skirt_trim": hex_rgb("#1B111C"),
-            "skirt_ribbon": hex_rgb("#F02A82"),
-            "top_base": hex_rgb("#E8267A"),
-            "collar_base": hex_rgb("#FAF6FA"),
-            "collar_stripe": hex_rgb("#1E121F"),
-            "tie_color": hex_rgb("#FAF6FA"),
-            "sock_base": hex_rgb("#221424"),
-            "sock_accent": hex_rgb("#F02A82"),
-            "shoe_base": hex_rgb("#1A0E1C"),
-            "shoe_accent": hex_rgb("#F5368C"),
-            "hair_base": hex_rgb("#150F18"),
-            "hair_dark": hex_rgb("#09060C"),
-            "hair_streak1": hex_rgb("#FF2688"),
-            "hair_streak2": hex_rgb("#FF6EB2"),
-            "panties": hex_rgb("#261224"),
-            "acc_black": hex_rgb("#18101A"),
-            "acc_pink": hex_rgb("#F62B86"),
-        }
-    else:
-        return {
-            "dir_name": "Draculaura_G3",
-            "skin_base": hex_rgb("#F9DAE6"),
-            "skin_shadow": hex_rgb("#E2B0C4"),
-            "eye_outer": hex_rgb("#A638A8"),
-            "eye_mid": hex_rgb("#F86EB8"),
-            "eye_glow": hex_rgb("#FFC4E4"),
-            "eyeshadow": hex_rgb("#F77EC0"),
-            "eyeshadow_deep": hex_rgb("#8C2B74"),
-            "lip_color": hex_rgb("#B8245C"),
-            "lip_gloss": hex_rgb("#FF92BC"),
-            "heart_color": hex_rgb("#FF2C8E"),
-            "brow_color": hex_rgb("#1D101B"),
-            # G3 Modern Reboot: Black & hot-pink gothic capelet/blouse, ruffled pink/black skirt, sheer heart tights
-            "skirt_base": hex_rgb("#F24898"),
-            "skirt_trim": hex_rgb("#180F1A"),
-            "skirt_ribbon": hex_rgb("#FFB0D6"),
-            "top_base": hex_rgb("#1B111E"),
-            "collar_base": hex_rgb("#F43E92"),
-            "collar_stripe": hex_rgb("#180F1A"),
-            "tie_color": hex_rgb("#F85CA6"),
-            "sock_base": hex_rgb("#2A1B2C"),
-            "sock_accent": hex_rgb("#F85CA6"),
-            "shoe_base": hex_rgb("#1D111F"),
-            "shoe_accent": hex_rgb("#FF52A4"),
-            "hair_base": hex_rgb("#151018"),
-            "hair_dark": hex_rgb("#0A060D"),
-            "hair_streak1": hex_rgb("#FF8EC4"),
-            "hair_streak2": hex_rgb("#FFB8DC"),
-            "panties": hex_rgb("#F24898"),
-            "acc_black": hex_rgb("#160E18"),
-            "acc_pink": hex_rgb("#FF459A"),
-        }
+def tint_iris_pixel(r, g, b, iris_mid, iris_bright, iris_dark):
+    """Luminance-preserving recolor for FaceTemplate's greyscale anime iris -> rosy pink-violet."""
+    lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+    if lum >= 0.88:
+        return (r, g, b)
+    if lum <= 0.13:
+        return blend_rgb((20, 10, 18), iris_dark, lum / 0.13 * 0.25)
+    if lum > 0.72:
+        t = (lum - 0.72) / (0.88 - 0.72)
+        return blend_rgb(iris_bright, (255, 255, 255), t)
+    t = (lum - 0.13) / (0.72 - 0.13)
+    if t < 0.48:
+        return blend_rgb(iris_dark, iris_mid, t / 0.48)
+    return blend_rgb(iris_mid, iris_bright, (t - 0.48) / 0.52)
 
 
-def draw_heart(draw, cx, cy, size, fill_rgba, outline_rgba=None):
-    """Draws a crisp symmetrical heart centered at (cx, cy)."""
+def draw_heart(draw, cx, cy, size, fill_rgba):
+    """Draws a tiny crisp symmetrical heart centered at (cx, cy)."""
     pts = []
     steps = 28
     for i in range(steps):
@@ -167,211 +123,186 @@ def draw_heart(draw, cx, cy, size, fill_rgba, outline_rgba=None):
         hy = -(13.0 * math.cos(t) - 5.0 * math.cos(2 * t) - 2.0 * math.cos(3 * t) - math.cos(4 * t))
         pts.append((cx + hx * size / 16.0, cy + hy * size / 16.0))
     draw.polygon(pts, fill=fill_rgba)
-    if outline_rgba is not None:
-        draw.line(pts + [pts[0]], fill=outline_rgba, width=2)
 
 
-def draw_mini_bat(draw, cx, cy, w, h, fill_rgba):
-    """Draws a crisp gothic mini bat silhouette centered at (cx, cy)."""
-    pts = [
-        (cx, cy - h * 0.35),
-        (cx + w * 0.14, cy - h * 0.55),
-        (cx + w * 0.22, cy - h * 0.20),
-        (cx + w * 0.55, cy - h * 0.45),
-        (cx + w * 0.95, cy - h * 0.10),
-        (cx + w * 0.72, cy + h * 0.35),
-        (cx + w * 0.45, cy + h * 0.18),
-        (cx + w * 0.22, cy + h * 0.42),
-        (cx, cy + h * 0.22),
-        (cx - w * 0.22, cy + h * 0.42),
-        (cx - w * 0.45, cy + h * 0.18),
-        (cx - w * 0.72, cy + h * 0.35),
-        (cx - w * 0.95, cy - h * 0.10),
-        (cx - w * 0.55, cy - h * 0.45),
-        (cx - w * 0.22, cy - h * 0.20),
-        (cx - w * 0.14, cy - h * 0.55),
-    ]
-    draw.polygon(pts, fill=fill_rgba)
-
-
-def draw_fishnet(draw, bbox, color_rgba, spacing=14, width=2):
-    """Draws a clean diagonal fishnet lattice inside bbox."""
-    x0, y0, x1, y1 = bbox
-    h = y1 - y0
-    for sx in range(x0 - h, x1 + h, spacing):
-        draw.line([(sx, y0), (sx + h, y1)], fill=color_rgba, width=width)
-        draw.line([(sx + h, y0), (sx, y1)], fill=color_rgba, width=width)
+def get_palette(gen):
+    if gen == "G1":
+        return {
+            "dir_name": "Draculaura_G1",
+            "skin_base": hex_rgb("#F8D8E4"),
+            "skin_shadow": hex_rgb("#DFAEC2"),
+            # Rosy pink-violet anime eyes
+            "iris_dark": hex_rgb("#641856"),
+            "iris_mid": hex_rgb("#D84A98"),
+            "iris_bright": hex_rgb("#FF9CD2"),
+            "eyeshadow": hex_rgb("#C96490"),
+            "lip_tint": hex_rgb("#C22454"),
+            "heart_color": hex_rgb("#FF2484"),
+            # G1: Crisp black + hot pink + white collar/trim
+            "skirt_base": hex_rgb("#1A111D"),
+            "skirt_ribbon": hex_rgb("#E82C7E"),
+            "skirt_trim": hex_rgb("#F5F0F5"),
+            "top_base": hex_rgb("#DE2B78"),
+            "collar_base": hex_rgb("#F5F0F5"),
+            "collar_stripe": hex_rgb("#1B111E"),
+            "tie_color": hex_rgb("#F5F0F5"),
+            "sock_base": hex_rgb("#221526"),
+            "sock_accent": hex_rgb("#E82C7E"),
+            "shoe_base": hex_rgb("#180F1B"),
+            "panties": hex_rgb("#261224"),
+            # Deep jet-black base + soft-blended hot-pink sections
+            "hair_dark": hex_rgb("#0E0912"),
+            "hair_base": hex_rgb("#1C1321"),
+            "hair_highlight": hex_rgb("#382840"),
+            "hair_pink_dark": hex_rgb("#8C144C"),
+            "hair_pink_mid": hex_rgb("#E82E82"),
+            "hair_pink_hi": hex_rgb("#FF7AB8"),
+            "hair_tie": hex_rgb("#E82E82"),
+            "acc_black": hex_rgb("#1B121F"),
+            "acc_pink": hex_rgb("#F22E84"),
+        }
+    else:
+        return {
+            "dir_name": "Draculaura_G3",
+            "skin_base": hex_rgb("#FADEE8"),
+            "skin_shadow": hex_rgb("#E2B4C6"),
+            # Soft rosy orchid-pink anime eyes
+            "iris_dark": hex_rgb("#6E2268"),
+            "iris_mid": hex_rgb("#E05EA8"),
+            "iris_bright": hex_rgb("#FFB0DE"),
+            "eyeshadow": hex_rgb("#D676A4"),
+            "lip_tint": hex_rgb("#BA2C5E"),
+            "heart_color": hex_rgb("#FF3692"),
+            # G3: Gothic black + blush pink + subtle crisp accents
+            "skirt_base": hex_rgb("#E66CA4"),
+            "skirt_ribbon": hex_rgb("#1A101D"),
+            "skirt_trim": hex_rgb("#1A101D"),
+            "top_base": hex_rgb("#1D1322"),
+            "collar_base": hex_rgb("#F08AB8"),
+            "collar_stripe": hex_rgb("#1A101D"),
+            "tie_color": hex_rgb("#E868A4"),
+            "sock_base": hex_rgb("#2A1B2E"),
+            "sock_accent": hex_rgb("#F08AB8"),
+            "shoe_base": hex_rgb("#1B101E"),
+            "panties": hex_rgb("#E66CA4"),
+            # Deep jet-black base + soft-blended pastel-pink sections
+            "hair_dark": hex_rgb("#0F0A13"),
+            "hair_base": hex_rgb("#1D1422"),
+            "hair_highlight": hex_rgb("#3A2A42"),
+            "hair_pink_dark": hex_rgb("#9E4A74"),
+            "hair_pink_mid": hex_rgb("#F49AC2"),
+            "hair_pink_hi": hex_rgb("#FFC8E2"),
+            "hair_tie": hex_rgb("#F08AB8"),
+            "acc_black": hex_rgb("#18101C"),
+            "acc_pink": hex_rgb("#F85CA4"),
+        }
 
 
 def generate_face(gen, pal):
     """
-    Pixel-aligned 1024x1024 Draculaura face texture using FaceTemplate.png UV islands:
-      - Face skin & ears: x=0..805, y=0..630
-      - Teeth: x=0..108, y=0..34 | Mouth interior: x=0..58, y=34..98
-      - Eyeball / Iris UV: x=786..1024, y=0..312 (Center=914,162, rx=104, ry=140)
-      - Eyelashes / Brows: x=805..1024, y=312..585
-      - Eye sockets: Left=(320,304), Right=(485,304) | Lips: (402,442)
+    Template-preserving 1024x1024 Draculaura face texture from FaceTemplate.png:
+      - Keeps white sclera, black eyelashes, nose shadow, mouth linework, ear creases, and highlights intact.
+      - Shifts ONLY skin pixels to soft pastel pale pink.
+      - Tints ONLY greyscale iris pixels to rosy pink-violet.
+      - Adds subtle Gaussian-blurred dusty-rose eyeshadow, soft crimson lip tint, and ONE tiny cheek heart.
     """
     tpl = Image.open(os.path.join(STREAMING_DIR, "FaceTemplate.png")).convert("RGBA")
     src = tpl.load()
 
-    out = Image.new("RGBA", (SIZE, SIZE), pal["skin_base"] + (255,))
+    out = tpl.copy()
     dst = out.load()
+
+    ecx, ecy = 914.0, 162.0
+    erx, ery = 108.0, 144.0
 
     for y in range(SIZE):
         for x in range(SIZE):
             r, g, b, a = src[x, y]
-            if x < 108 and y < 34:
+
+            if (x < 112 and y < 38) or (x < 64 and 34 <= y < 102):
                 dst[x, y] = (r, g, b, 255)
-            elif x < 58 and 34 <= y < 98:
+                continue
+
+            if x >= 805 and 310 <= y < 590:
                 dst[x, y] = (r, g, b, 255)
-            elif x >= 786 and y < 312:
-                dst[x, y] = (248, 242, 246, 255)
-            elif x >= 805 and 312 <= y < 585:
-                lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-                bc = pal["brow_color"]
-                dst[x, y] = (
-                    clamp_byte(bc[0] * (0.35 + lum * 0.85)),
-                    clamp_byte(bc[1] * (0.35 + lum * 0.85)),
-                    clamp_byte(bc[2] * (0.35 + lum * 0.85)),
-                    255,
-                )
-            elif x < 805 and y < 630:
-                if a < 10 or (r > 250 and g > 250 and b > 250):
-                    dst[x, y] = pal["skin_base"] + (255,)
-                elif is_ayano_skin(r, g, b):
-                    dst[x, y] = map_skin_pixel(r, g, b, pal["skin_base"], pal["skin_shadow"]) + (255,)
-                else:
-                    lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-                    bc = pal["brow_color"]
-                    c = blend_rgb(bc, pal["skin_base"], min(1.0, lum * 1.15))
+                continue
+
+            if x >= 786 and y < 312:
+                dx = (x - ecx) / erx
+                dy = (y - ecy) / ery
+                if dx * dx + dy * dy <= 1.02:
+                    c = tint_iris_pixel(r, g, b, pal["iris_mid"], pal["iris_bright"], pal["iris_dark"])
                     dst[x, y] = c + (255,)
-            else:
-                dst[x, y] = pal["skin_base"] + (255,)
+                else:
+                    w = skin_likeness(r, g, b)
+                    if w > 0.0:
+                        mapped = map_skin_pixel(r, g, b, pal["skin_base"], pal["skin_shadow"])
+                        dst[x, y] = blend_rgb((r, g, b), mapped, w) + (255,)
+                    else:
+                        dst[x, y] = (r, g, b, 255)
+                continue
 
-    # Rosy-pink / orchid-violet vampire iris in exact eyeball UV oval (914, 162, rx=104, ry=140)
-    iris_layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    idraw = ImageDraw.Draw(iris_layer)
-    ecx, ecy = 914, 162
-    erx, ery = 104, 140
+            if 700 <= x < 786 and y < 130:
+                w = skin_likeness(r, g, b)
+                if w > 0.0:
+                    mapped = map_skin_pixel(r, g, b, pal["skin_base"], pal["skin_shadow"])
+                    dst[x, y] = blend_rgb((r, g, b), mapped, w) + (255,)
+                else:
+                    dst[x, y] = (r, g, b, 255)
+                continue
 
-    # Deep plum-black outer limbal ring
-    idraw.ellipse([ecx - erx, ecy - ery, ecx + erx, ecy + ery], fill=(32, 10, 28, 255))
+            if x < 805 and y < 630:
+                if a < 10 or (r > 251 and g > 251 and b > 251):
+                    if (270 <= x <= 310 and 320 <= y <= 355) or (490 <= x <= 530 and 320 <= y <= 355):
+                        dst[x, y] = (r, g, b, 255)
+                    else:
+                        dst[x, y] = pal["skin_base"] + (255,)
+                else:
+                    w = skin_likeness(r, g, b)
+                    if w > 0.0:
+                        mapped = map_skin_pixel(r, g, b, pal["skin_base"], pal["skin_shadow"])
+                        dst[x, y] = blend_rgb((r, g, b), mapped, w) + (255,)
+                    else:
+                        dst[x, y] = (r, g, b, 255)
+                continue
 
-    inner_iris = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    i_draw = ImageDraw.Draw(inner_iris)
-    i_draw.ellipse([ecx - erx + 12, ecy - ery + 14, ecx + erx - 12, ecy + ery - 14], fill=pal["eye_outer"] + (255,))
-    i_draw.ellipse([ecx - erx + 22, ecy - ery + 26, ecx + erx - 22, ecy + ery - 20], fill=pal["eye_mid"] + (255,))
-    # Lower rosy-pink luminous crescent
-    i_draw.ellipse([ecx - 68, ecy + 22, ecx + 68, ecy + 116], fill=pal["eye_glow"] + (235,))
-    # Upper eyelid shadow gradient
-    i_draw.rectangle([ecx - erx, ecy - ery, ecx + erx, ecy - 18], fill=(78, 16, 66, 118))
-    # Delicate radial iris filaments
-    for deg in range(0, 360, 12):
-        rad = math.radians(deg)
-        x1 = ecx + int(math.cos(rad) * 32)
-        y1 = ecy + int(math.sin(rad) * 42)
-        x2 = ecx + int(math.cos(rad) * (erx - 12))
-        y2 = ecy + int(math.sin(rad) * (ery - 14))
-        i_draw.line([(x1, y1), (x2, y2)], fill=(120, 20, 88, 90), width=2)
-    # Deep dark pupil
-    i_draw.ellipse([ecx - 34, ecy - 48, ecx + 34, ecy + 48], fill=(22, 8, 20, 255))
+            dst[x, y] = pal["skin_base"] + (255,)
 
-    iris_mask = Image.new("L", (SIZE, SIZE), 0)
-    ImageDraw.Draw(iris_mask).ellipse(
-        [ecx - erx + 12, ecy - ery + 14, ecx + erx - 12, ecy + ery - 14], fill=255
-    )
-    iris_layer.paste(inner_iris, (0, 0), iris_mask)
-
-    # Crisp anime specular highlights + subtle heart glint
-    idraw.ellipse([ecx + 30, ecy - 98, ecx + 94, ecy - 34], fill=(255, 255, 255, 248))
-    draw_heart(idraw, ecx - 68, ecy + 44, 14, (255, 245, 252, 235))
-    idraw.ellipse([ecx - 44, ecy + 10, ecx - 32, ecy + 22], fill=(255, 255, 255, 225))
-    out.alpha_composite(iris_layer)
-
-    # Soft eyeshadow & rosy blush on exact face UV coordinates
+    # Subtle dusty-rose eyeshadow & soft blush
     makeup = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     mdraw = ImageDraw.Draw(makeup)
     for side in (-1, 1):
-        ex = 402 + side * 82
-        ey = 304
-        mdraw.ellipse([ex - 42, ey - 38, ex + 42, ey + 16], fill=pal["eyeshadow"] + (125,))
-        mdraw.ellipse([ex - 28 + side * 8, ey - 30, ex + 28 + side * 8, ey + 6], fill=pal["eyeshadow_deep"] + (90,))
-        cx = 402 + side * 112
-        cy = 368
-        mdraw.ellipse([cx - 38, cy - 22, cx + 38, cy + 22], fill=(255, 118, 178, 65))
-    makeup = makeup.filter(ImageFilter.GaussianBlur(radius=6.0))
+        ex = 402 + side * 83
+        ey = 282
+        mdraw.ellipse([ex - 36, ey - 18, ex + 36, ey + 14], fill=pal["eyeshadow"] + (68,))
+        cx = 402 + side * 108
+        cy = 365
+        mdraw.ellipse([cx - 34, cy - 18, cx + 34, cy + 18], fill=(255, 130, 185, 36))
+    makeup = makeup.filter(ImageFilter.GaussianBlur(radius=9.0))
     out.alpha_composite(makeup)
 
-    # Crisp makeup details: bold winged eyeliner, brows, crimson/berry lips, vampire fangs, iconic cheek heart
-    detail = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    ddraw = ImageDraw.Draw(detail)
-
-    for side in (-1, 1):
-        ex = 402 + side * 82
-        ey = 304
-        # Arched dark brows
-        ddraw.line(
-            [
-                (ex - 26 * side, ey - 38),
-                (ex + 4 * side, ey - 45),
-                (ex + 32 * side, ey - 34),
-            ],
-            fill=pal["brow_color"] + (235,),
-            width=4,
-        )
-        # Bold winged eyeliner along upper lid + dramatic outer cat-eye flick
-        ddraw.arc([ex - 32, ey - 28, ex + 32, ey + 26], start=195, end=345, fill=(16, 8, 16, 240), width=5)
-        wing_x = ex + side * 28
-        ddraw.polygon(
-            [
-                (wing_x, ey - 10),
-                (wing_x + side * 16, ey - 20),
-                (wing_x + side * 4, ey - 3),
-            ],
-            fill=(16, 8, 16, 240),
-        )
-
-    # Iconic hot-pink heart birthmark on Draculaura's cheek
-    draw_heart(
-        ddraw,
-        cx=492,
-        cy=362,
-        size=13,
-        fill_rgba=pal["heart_color"] + (245,),
-        outline_rgba=(135, 14, 68, 220),
-    )
-
-    # Glossy crimson/berry lips at (402, 442) with tiny white vampire fangs
+    # Soft crimson lip tint over FaceTemplate's exact mouth line (402, 442)
+    lips = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    ldraw = ImageDraw.Draw(lips)
     mx, my = 402, 442
-    ddraw.polygon(
-        [
-            (mx - 42, my),
-            (mx - 16, my - 11),
-            (mx, my - 5),
-            (mx + 16, my - 11),
-            (mx + 42, my),
-            (mx + 22, my + 13),
-            (mx - 22, my + 13),
-        ],
-        fill=pal["lip_color"] + (225,),
-    )
-    ddraw.ellipse([mx - 15, my + 3, mx + 15, my + 9], fill=pal["lip_gloss"] + (180,))
-    ddraw.line([(mx - 38, my), (mx + 38, my)], fill=(72, 10, 32, 220), width=2)
-    # Tiny white vampire fangs peeking over lower lip
-    ddraw.polygon([(mx - 17, my), (mx - 11, my), (mx - 14, my + 8)], fill=(255, 255, 255, 248))
-    ddraw.polygon([(mx + 11, my), (mx + 17, my), (mx + 14, my + 8)], fill=(255, 255, 255, 248))
+    ldraw.ellipse([mx - 30, my - 7, mx + 30, my + 9], fill=pal["lip_tint"] + (98,))
+    lips = lips.filter(ImageFilter.GaussianBlur(radius=3.2))
+    out.alpha_composite(lips)
 
-    detail = detail.filter(ImageFilter.GaussianBlur(radius=0.4))
-    out.alpha_composite(detail)
+    # ONE tiny clean hot-pink heart on Draculaura's cheek
+    heart_layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    hdraw = ImageDraw.Draw(heart_layer)
+    draw_heart(hdraw, cx=496, cy=362, size=9.5, fill_rgba=pal["heart_color"] + (235,))
+    heart_layer = heart_layer.filter(ImageFilter.GaussianBlur(radius=0.35))
+    out.alpha_composite(heart_layer)
 
     out.save(os.path.join(ASSETS_ROOT, pal["dir_name"], "face.png"))
 
 
 def generate_uniform_variant(gen, pal, template_name, out_name, variant_kind):
     """
-    Pixel-aligned 1024x1024 uniform texture (Seifuku, Sweater, Blazer)
-    built over the exact UV islands of the official YanSim templates.
+    Clean template-preserving 1024x1024 uniform texture (Seifuku, Sweater, Blazer)
+    preserving original fabric folds & exact skin tone match with face.png.
     """
     tpl = Image.open(os.path.join(STREAMING_DIR, template_name)).convert("RGBA")
     src = tpl.load()
@@ -382,42 +313,37 @@ def generate_uniform_variant(gen, pal, template_name, out_name, variant_kind):
         for x in range(SIZE):
             r, g, b, _ = src[x, y]
 
-            # 1. Left-top: Pleated Skirt (x=0..526, y=0..236)
+            # 1. Pleated Skirt (x=0..526, y=0..236)
             if x < 526 and y < 236:
                 skirt_ref = 0.22 if variant_kind == "seifuku" else 0.72
-                c = map_fabric_pixel(r, g, b, pal["skirt_base"], contrast=0.95, floor=0.52, ref_lum=skirt_ref)
-                # Hem trim stripes (black lace + pink ribbon band)
-                if 210 <= y <= 217:
-                    c = map_fabric_pixel(r, g, b, pal["skirt_ribbon"], contrast=0.7, floor=0.65, ref_lum=skirt_ref)
-                elif 218 <= y <= 235:
-                    c = map_fabric_pixel(r, g, b, pal["skirt_trim"], contrast=0.8, floor=0.35, ref_lum=skirt_ref)
+                c = map_fabric_pixel(r, g, b, pal["skirt_base"], contrast=0.95, floor=0.48, ref_lum=skirt_ref)
+                if 210 <= y <= 216:
+                    c = map_fabric_pixel(r, g, b, pal["skirt_ribbon"], contrast=0.65, floor=0.65, ref_lum=skirt_ref)
+                elif 220 <= y <= 228:
+                    c = map_fabric_pixel(r, g, b, pal["skirt_trim"], contrast=0.75, floor=0.40, ref_lum=skirt_ref)
+                elif y < 18:
+                    c = map_fabric_pixel(r, g, b, hex_rgb("#180F1B"), contrast=0.8, floor=0.35, ref_lum=skirt_ref)
                 dst[x, y] = c + (255,)
 
-            # 2. Left-mid: Thighs / Hips / Legs (x=0..512, y=236..572)
+            # 2. Thighs / Hips / Legs (x=0..512, y=236..572)
             elif x < 512 and 236 <= y < 572:
                 if is_white_fabric(r, g, b):
                     dst[x, y] = map_fabric_pixel(r, g, b, pal["panties"], contrast=0.9, floor=0.38) + (255,)
                 else:
                     skin_c = map_skin_pixel(r, g, b, pal["skin_base"], pal["skin_shadow"])
                     if gen == "G3":
-                        # G3 sheer black tights over pale pink skin
-                        skin_c = blend_rgb(skin_c, (24, 16, 26), 0.44)
+                        skin_c = blend_rgb(skin_c, (24, 16, 26), 0.36)
                     dst[x, y] = skin_c + (255,)
 
-            # 3. Left lower-mid: Socks / Stockings (x=0..512, y=572..740)
+            # 3. Socks / Stockings (x=0..512, y=572..740)
             elif x < 512 and 572 <= y < 740:
-                if 576 <= y <= 588:
-                    # Lace/pink top cuff on stockings
+                if 578 <= y <= 588:
                     c = pal["sock_accent"]
-                elif gen == "G1":
-                    # G1 fishnet stockings: pale pink skin base with dark tint (fishnet drawn in overlay)
-                    c = blend_rgb(pal["skin_base"], pal["sock_base"], 0.28)
                 else:
-                    # G3 sheer black tights lower leg
-                    c = map_fabric_pixel(r, g, b, pal["sock_base"], contrast=0.85, floor=0.36)
+                    c = map_fabric_pixel(r, g, b, pal["sock_base"], contrast=0.88, floor=0.34)
                 dst[x, y] = c + (255,)
 
-            # 4. Left bottom: Hands / Arms / Neck Skin (or Shoes on Sweater/Blazer)
+            # 4. Hands / Arms / Neck Skin (or Shoes on Sweater/Blazer)
             elif x < 512 and y >= 740:
                 if variant_kind in ("sweater", "blazer") and x < 292:
                     c = map_fabric_pixel(r, g, b, pal["shoe_base"], contrast=1.1, floor=0.22)
@@ -428,29 +354,20 @@ def generate_uniform_variant(gen, pal, template_name, out_name, variant_kind):
                     c = map_fabric_pixel(r, g, b, pal["sock_base"], contrast=0.9, floor=0.25)
                     dst[x, y] = c + (255,)
 
-            # 5. Right half: Top / Vest / Capelet / Collar / Shoes
+            # 5. Right half: Top / Collar / Bow / Shoes
             else:
                 if variant_kind == "seifuku":
-                    # Neckerchief / jabot area
                     if r > g + 35 and r > b + 35:
-                        dst[x, y] = map_fabric_pixel(r, g, b, pal["tie_color"], contrast=0.80, floor=0.62, ref_lum=0.24) + (255,)
-                    # Shoes bottom-right-left (x=512..800, y=745..1024)
+                        dst[x, y] = map_fabric_pixel(r, g, b, pal["tie_color"], contrast=0.80, floor=0.60, ref_lum=0.24) + (255,)
                     elif x < 800 and y >= 745:
                         dst[x, y] = map_fabric_pixel(r, g, b, pal["shoe_base"], contrast=1.1, floor=0.20) + (255,)
-                    # Sailor collar back flap (x=800..1024, y=805..1024) & collar strip (x=948..1024, y=0..355)
                     elif (x >= 800 and y >= 805) or (x >= 948 and y < 355):
                         if is_white_fabric(r, g, b):
                             dst[x, y] = pal["collar_stripe"] + (255,)
                         else:
-                            dst[x, y] = map_fabric_pixel(r, g, b, pal["collar_base"], contrast=0.95, floor=0.45) + (255,)
-                    # Sleeves band on UniformTemplate (upper-right & side edges of blouse UV) vs main bodice
+                            dst[x, y] = map_fabric_pixel(r, g, b, pal["collar_base"], contrast=0.92, floor=0.48, ref_lum=0.25) + (255,)
                     else:
-                        if gen == "G1" and x >= 835 and 355 <= y < 675:
-                            # G1 black fishnet sleeve area
-                            c = blend_rgb(pal["skin_base"], (26, 16, 26), 0.42)
-                            dst[x, y] = c + (255,)
-                        else:
-                            dst[x, y] = map_fabric_pixel(r, g, b, pal["top_base"], contrast=1.0, floor=0.38) + (255,)
+                        dst[x, y] = map_fabric_pixel(r, g, b, pal["top_base"], contrast=1.02, floor=0.38, ref_lum=0.78) + (255,)
 
                 elif variant_kind == "sweater":
                     if is_ayano_skin(r, g, b) and 795 <= y <= 915 and x < 875:
@@ -470,67 +387,6 @@ def generate_uniform_variant(gen, pal, template_name, out_name, variant_kind):
                         target = hex_rgb("#1B101D") if gen == "G1" else pal["top_base"]
                         dst[x, y] = map_fabric_pixel(r, g, b, target, contrast=1.1, floor=0.28) + (255,)
 
-    # Signature Draculaura garment details overlay
-    overlay = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-
-    if gen == "G1":
-        # G1: Crisp black Victorian vest lacing/buttons & white lace jabot trim
-        if variant_kind == "seifuku":
-            # Black fishnet lattice on sleeve UV region
-            draw_fishnet(odraw, (835, 355, 1020, 675), (16, 8, 18, 195), spacing=13, width=2)
-            # Victorian vest vertical black seam & tiny pearl-pink buttons down bodice center
-            for bx in (650, 770):
-                odraw.line([(bx, 130), (bx, 680)], fill=(26, 12, 24, 175), width=4)
-            for by in range(180, 620, 56):
-                odraw.ellipse([702, by - 7, 718, by + 7], fill=(24, 12, 22, 225))
-                odraw.ellipse([705, by - 4, 715, by + 4], fill=(255, 190, 220, 230))
-            # White ruffled lace jabot lines on neckerchief UV
-            for jy in range(18, 108, 14):
-                odraw.line([(610, jy), (875, jy)], fill=(210, 196, 214, 150), width=2)
-            # Black/pink lace-up boot detail on shoes UV
-            for sy in range(770, 995, 22):
-                odraw.line([(545, sy), (645, sy + 12)], fill=pal["shoe_accent"] + (210,), width=3)
-                odraw.line([(645, sy), (545, sy + 12)], fill=pal["shoe_accent"] + (210,), width=3)
-        # Black scalloped lace along white skirt hem + pink heart waistband
-        odraw.rectangle([0, 0, 526, 22], fill=(24, 12, 24, 225))
-        for hx in range(26, 512, 48):
-            draw_heart(odraw, hx, 11, 7, pal["skirt_ribbon"] + (240,))
-        for lx in range(8, 526, 18):
-            odraw.ellipse([lx - 9, 206, lx + 9, 222], fill=(22, 12, 22, 210))
-        # Fishnet stockings on socks UV
-        draw_fishnet(odraw, (0, 588, 512, 740), (16, 8, 18, 185), spacing=14, width=2)
-    else:
-        # G3: Black & hot-pink gothic capelet/blouse with tiny bat & heart motifs
-        row = 0
-        for py in range(145, 715, 62):
-            off = 32 if (row % 2 == 1) else 0
-            for px in range(540 + off, 930, 68):
-                if (row + px // 68) % 2 == 0:
-                    draw_heart(odraw, px, py, 9, hex_rgb("#FF459A") + (215,))
-                else:
-                    draw_mini_bat(odraw, px, py, 16, 10, hex_rgb("#FF8AC4") + (205,))
-            row += 1
-        # Ruffled pink/black pleated skirt with subtle black hearts & lace hem
-        odraw.rectangle([0, 0, 526, 22], fill=(22, 12, 24, 235))
-        for hx in range(24, 512, 52):
-            draw_heart(odraw, hx, 108, 10, (24, 12, 26, 185))
-            draw_mini_bat(odraw, hx + 26, 164, 15, 9, (24, 12, 26, 180))
-        for lx in range(8, 526, 16):
-            odraw.ellipse([lx - 8, 212, lx + 8, 228], fill=(18, 10, 20, 225))
-        # Sheer black heart-patterned tights on legs & socks UV
-        for ty in range(280, 555, 58):
-            for tx in range(24, 496, 56):
-                draw_heart(odraw, tx + (28 if (ty // 58) % 2 else 0), ty, 7, (16, 8, 18, 195))
-        for sy in range(606, 725, 42):
-            for sx in range(24, 496, 48):
-                draw_heart(odraw, sx + (24 if (sy // 42) % 2 else 0), sy, 6, hex_rgb("#FF58AA") + (185,))
-        # Pink heart-buckle shoe accent on Seifuku shoes
-        if variant_kind == "seifuku":
-            for bx in (595, 720):
-                draw_heart(odraw, bx, 860, 14, pal["shoe_accent"] + (230,))
-
-    out.alpha_composite(overlay)
     out.save(os.path.join(ASSETS_ROOT, pal["dir_name"], out_name))
 
 
@@ -550,20 +406,11 @@ def generate_gym(gen, pal):
             elif x >= 512 and 180 <= y < 500:
                 dst[x, y] = map_fabric_pixel(r, g, b, hex_rgb("#1B101E"), contrast=1.1, floor=0.28) + (255,)
             elif x >= 512 and 500 <= y < 785:
-                shirt_col = hex_rgb("#F02E84") if gen == "G1" else hex_rgb("#FF66B2")
+                shirt_col = hex_rgb("#DE2B78") if gen == "G1" else hex_rgb("#F08AB8")
                 dst[x, y] = map_fabric_pixel(r, g, b, shirt_col, contrast=1.0, floor=0.40) + (255,)
             else:
                 dst[x, y] = map_fabric_pixel(r, g, b, pal["shoe_base"], contrast=1.0, floor=0.25) + (255,)
 
-    overlay = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-    for py in range(545, 755, 64):
-        for px in range(555, 985, 76):
-            if gen == "G1":
-                draw_heart(odraw, px, py, 11, (22, 10, 22, 195))
-            else:
-                draw_mini_bat(odraw, px, py, 18, 11, (22, 10, 22, 195))
-    out.alpha_composite(overlay)
     out.save(os.path.join(ASSETS_ROOT, pal["dir_name"], "gym.png"))
 
 
@@ -579,18 +426,11 @@ def generate_swimsuit(gen, pal):
             if x < 512:
                 dst[x, y] = map_skin_pixel(r, g, b, pal["skin_base"], pal["skin_shadow"]) + (255,)
             elif y < 385:
-                suit_col = hex_rgb("#1A0F1D") if gen == "G1" else hex_rgb("#F23C8E")
+                suit_col = hex_rgb("#1A0F1D") if gen == "G1" else hex_rgb("#E66CA4")
                 dst[x, y] = map_fabric_pixel(r, g, b, suit_col, contrast=1.05, floor=0.32) + (255,)
             else:
                 dst[x, y] = map_fabric_pixel(r, g, b, pal["acc_pink"], contrast=0.85, floor=0.45) + (255,)
 
-    overlay = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-    for py in range(36, 360, 60):
-        for px in range(548, 995, 68):
-            col = hex_rgb("#FF3692") if gen == "G1" else hex_rgb("#1A0F1E")
-            draw_heart(odraw, px, py, 10, col + (210,))
-    out.alpha_composite(overlay)
     out.save(os.path.join(ASSETS_ROOT, pal["dir_name"], "swimsuit.png"))
 
 
@@ -613,112 +453,97 @@ def generate_nude_and_skin(gen, pal):
 
 def generate_hair(gen, pal):
     """
-    Pixel-aligned 1024x1024 Draculaura hair texture aligned to HairTemplate.png strand shading:
-      - G1: Jet-black hair with bold hot-pink streaks
-      - G3: Split-dye / high-contrast black and pastel-pink streaks
+    Clean template-preserving Draculaura hair texture from HairTemplate.png:
+      - Deep jet-black base with clean, soft-blended hot-pink (G1) or pastel-pink (G3)
+        vertical sections following the template's strand flow (Gaussian-blurred, zero harsh stripes).
     """
     tpl = Image.open(os.path.join(STREAMING_DIR, "HairTemplate.png")).convert("RGBA")
     src = tpl.load()
 
-    out = Image.new("RGBA", (SIZE, SIZE), pal["hair_base"] + (255,))
-    draw = ImageDraw.Draw(out)
+    # Smooth full-canvas vertical strand luminance for non-default hairstyles
+    base_lum = Image.new("L", (SIZE, SIZE), 128)
+    bdraw = ImageDraw.Draw(base_lum)
+    for x in range(SIZE):
+        v = 128 + int(18 * math.sin(x * 0.17) + 10 * math.sin(x * 0.43) + 6 * math.cos(x * 0.91))
+        bdraw.line([(x, 0), (x, SIZE)], fill=max(70, min(195, v)))
+    sheen = Image.new("L", (SIZE, SIZE), 0)
+    ImageDraw.Draw(sheen).rectangle([0, 170, SIZE, 255], fill=55)
+    sheen = sheen.filter(ImageFilter.GaussianBlur(radius=28.0))
+    base_lum = base_lum.filter(ImageFilter.GaussianBlur(radius=1.2))
+    bl_px = base_lum.load()
+    sh_px = sheen.load()
 
-    for x in range(0, SIZE, 8):
-        if gen == "G1":
-            # Jet-black base with bold rhythmic hot-pink streaks
-            col = pal["hair_dark"] if (x // 8) % 3 == 0 else pal["hair_base"]
-            if (x // 8) % 7 == 0:
-                col = pal["hair_streak1"]
-            elif (x // 8) % 13 == 0:
-                col = pal["hair_streak2"]
-        else:
-            # G3 split-dye: left half pastel-pink with black lowlights, right half jet-black with pastel-pink streaks
-            if x < SIZE // 2:
-                col = pal["hair_streak1"] if (x // 8) % 3 != 0 else pal["hair_streak2"]
-                if (x // 8) % 9 == 0:
-                    col = pal["hair_base"]
-            else:
-                col = pal["hair_dark"] if (x // 8) % 3 == 0 else pal["hair_base"]
-                if (x // 8) % 8 == 0:
-                    col = pal["hair_streak1"]
+    # Soft-blended pink section mask following vertical strand flow
+    pm = Image.new("L", (SIZE, SIZE), 0)
+    pmd = ImageDraw.Draw(pm)
+    if gen == "G1":
+        # Classic jet-black with clean, tasteful hot-pink sections
+        for x0, x1 in ((90, 175), (430, 515), (760, 840)):
+            pmd.rectangle([x0, 0, x1, SIZE], fill=215)
+        pm = pm.filter(ImageFilter.GaussianBlur(radius=22.0))
+    else:
+        # G3 modern split-dye: smooth pastel-pink left half, jet-black right half
+        pmd.rectangle([0, 0, 480, SIZE], fill=235)
+        pm = pm.filter(ImageFilter.GaussianBlur(radius=26.0))
+    pm_px = pm.load()
 
-        pts = []
-        for y in range(0, SIZE + 32, 32):
-            wx = x + int(7.0 * math.sin(y * 0.022 + x * 0.030))
-            pts.append((wx, y))
-        draw.line(pts, fill=col + (245,), width=7)
-
-    out = out.filter(ImageFilter.GaussianBlur(radius=0.6))
-
-    # Modulate HairTemplate strand atlas (y=550..1024 and x=805..1024, y=312..550)
+    out = Image.new("RGBA", (SIZE, SIZE))
     dst = out.load()
-    for y in range(312, SIZE):
+
+    for y in range(SIZE):
         for x in range(SIZE):
-            if y < 550 and x < 805:
+            in_template_hair = (y >= 550) or (x >= 805 and y >= 312)
+            in_watermark = (x < 82 and 680 <= y < 775)
+            in_hair_tie = (30 <= x <= 310 and y >= 950)
+
+            if in_hair_tie:
+                r, g, b, _ = src[x, y]
+                c = map_fabric_pixel(r, g, b, pal["hair_tie"], contrast=0.9, floor=0.42, ref_lum=0.65)
+                dst[x, y] = c + (255,)
                 continue
-            r, g, b, _ = src[x, y]
-            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-            mult = max(0.50, min(1.55, 0.48 + lum * 2.30))
-            br, bg, bb, _ = dst[x, y]
 
-            if y >= 550:
-                if gen == "G1":
-                    wave = math.sin(x * 0.055 + y * 0.012)
-                    if wave > 0.72:
-                        br, bg, bb = blend_rgb((br, bg, bb), pal["hair_streak1"], 0.85)
-                    elif wave < -0.82:
-                        br, bg, bb = blend_rgb((br, bg, bb), pal["hair_streak2"], 0.65)
-                else:
-                    # High-contrast G3 split-dye streaks across horizontal HairTemplate strips
-                    if (x % 256) < 118:
-                        br, bg, bb = blend_rgb((br, bg, bb), pal["hair_streak1"], 0.78)
-                    elif math.sin(x * 0.06 + y * 0.015) > 0.78:
-                        br, bg, bb = blend_rgb((br, bg, bb), pal["hair_streak2"], 0.72)
+            if in_template_hair and not in_watermark:
+                r, g, b, _ = src[x, y]
+                lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+                t = max(0.0, min(1.0, (lum - 0.12) / 0.36))
+            else:
+                lum_val = min(255, bl_px[x, y] + sh_px[x, y])
+                t = max(0.0, min(1.0, (lum_val - 75.0) / 145.0))
 
-            dst[x, y] = (
-                clamp_byte(br * mult),
-                clamp_byte(bg * mult),
-                clamp_byte(bb * mult),
-                255,
-            )
+            if t < 0.5:
+                blk = blend_rgb(pal["hair_dark"], pal["hair_base"], t / 0.5)
+                pnk = blend_rgb(pal["hair_pink_dark"], pal["hair_pink_mid"], t / 0.5)
+            else:
+                blk = blend_rgb(pal["hair_base"], pal["hair_highlight"], (t - 0.5) / 0.5)
+                pnk = blend_rgb(pal["hair_pink_mid"], pal["hair_pink_hi"], (t - 0.5) / 0.5)
+
+            pw = pm_px[x, y] / 255.0
+            dst[x, y] = blend_rgb(blk, pnk, pw) + (255,)
 
     out.save(os.path.join(ASSETS_ROOT, pal["dir_name"], "hair.png"))
 
 
 def generate_accessory_textures(gen, pal):
-    """
-    Generates 1024x1024 accessory_tex.png and glasses_tex.png for Draculaura:
-      - accessory_tex.png:
-          Left half  (u < 0.5): Gothic black velvet & delicate lace texture (headband, bat wings, beret-hat)
-          Right half (u >= 0.5): Vibrant hot-pink satin ribbon & lace accent
-          Bottom-right (u > 0.75, v > 0.75): Metallic silver-pink bat emblem sheen
-      - glasses_tex.png:
-          Glossy hot-pink / magenta enamel gradient for G3 heart sunglasses frames
-    """
+    """Generates clean 1024x1024 accessory_tex.png and glasses_tex.png for Draculaura."""
     img = Image.new("RGBA", (SIZE, SIZE), pal["acc_black"] + (255,))
     draw = ImageDraw.Draw(img)
 
-    # Left half: Gothic black velvet with subtle lace scallop pattern
-    blk_hi = hex_rgb("#2E1D34")
+    # Left half: Rich gothic black velvet
+    blk_hi = hex_rgb("#301E36")
     blk_lo = pal["acc_black"]
     for y in range(SIZE):
         t = y / float(SIZE - 1)
         c = blend_rgb(blk_hi, blk_lo, t)
         draw.line([(0, y), (SIZE // 2, y)], fill=c + (255,))
-    draw_fishnet(draw, (0, 0, SIZE // 2, SIZE), (58, 32, 66, 95), spacing=24, width=2)
 
-    # Right half: Hot-pink satin ribbon with soft sheen
-    pink_hi = hex_rgb("#FF88C2")
+    # Right half: Hot-pink satin ribbon with smooth sheen
+    pink_hi = hex_rgb("#FF8EC6")
     pink_mid = pal["acc_pink"]
-    pink_lo = hex_rgb("#A61456")
+    pink_lo = hex_rgb("#A61858")
     for y in range(SIZE):
         t = y / float(SIZE - 1)
         c = blend_rgb(pink_hi, pink_mid, t / 0.4) if t < 0.4 else blend_rgb(pink_mid, pink_lo, (t - 0.4) / 0.6)
         draw.line([(SIZE // 2, y), (SIZE, y)], fill=c + (255,))
-    # Subtle heart motif on ribbon half
-    for py in range(64, SIZE - 256, 96):
-        for px in range(SIZE // 2 + 48, SIZE - 32, 96):
-            draw_heart(draw, px, py, 14, (255, 210, 232, 90))
 
     # Bottom-right metallic silver-pink emblem patch (u > 0.75, v > 0.75)
     for y in range(int(SIZE * 0.75), SIZE):
@@ -756,10 +581,7 @@ def main():
         generate_nude_and_skin(gen, pal)
         generate_hair(gen, pal)
         generate_accessory_textures(gen, pal)
-        print(
-            f"[OK] Generated 11 pixel-aligned 1024x1024 textures for {pal['dir_name']} "
-            "(face, uniform, sweater, blazer, gym, swimsuit, nude, skin, hair, accessory_tex, glasses_tex)"
-        )
+        print(f"[OK] Generated 11 v1.2.0 template-preserving textures for {pal['dir_name']}")
 
 
 if __name__ == "__main__":

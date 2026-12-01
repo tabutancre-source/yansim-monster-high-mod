@@ -14,7 +14,7 @@ namespace MonsterHighMod
     {
         public const string PluginGuid = "com.yanmod.clawdeenwolf";
         public const string PluginName = "Monster High Mod (Clawdeen & Draculaura G1+G3)";
-        public const string PluginVersion = "1.1.1";
+        public const string PluginVersion = "1.2.0";
 
         internal static Plugin Instance { get; private set; }
         internal static ManualLogSource Log { get; private set; }

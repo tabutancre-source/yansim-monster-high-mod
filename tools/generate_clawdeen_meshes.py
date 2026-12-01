@@ -396,25 +396,25 @@ def generate_wolf_ears_g1():
         xform = add_sculpted_wolf_ear(
             b,
             side,
-            height=0.068,
-            width=0.035,
-            depth=0.026,
-            tilt_deg=21.0,
+            height=0.076,
+            width=0.040,
+            depth=0.030,
+            tilt_deg=20.0,
             yaw_deg=14.0,
-            offset_x=0.052,
+            offset_x=0.054,
         )
         # Signature G1 dual chunky gold hoop rings piercing the outer helix
-        hoops = [(0.28, 0.0072, 0.0021), (0.47, 0.0064, 0.0019)]
+        hoops = [(0.28, 0.0080, 0.0024), (0.47, 0.0072, 0.0022)]
         if side > 0:
             # Iconic subtle G1 asymmetry: small third upper cuff ring on right ear
-            hoops.append((0.63, 0.0048, 0.0016))
+            hoops.append((0.63, 0.0054, 0.0018))
 
         for h_t, r_maj, r_min in hoops:
-            edge_x = side * (0.0155 * (1.0 - h_t * 0.58))
-            center = xform(edge_x, h_t * 0.068, 0.002)
+            edge_x = side * (0.0175 * (1.0 - h_t * 0.58))
+            center = xform(edge_x, h_t * 0.076, 0.002)
             # Align torus hole along ear rim tangent so hoop wraps around outer edge
-            p1 = xform(edge_x, h_t * 0.068, 0.002)
-            p2 = xform(edge_x - side * 0.003, (h_t + 0.05) * 0.068, 0.002)
+            p1 = xform(edge_x, h_t * 0.076, 0.002)
+            p2 = xform(edge_x - side * 0.003, (h_t + 0.05) * 0.076, 0.002)
             axis = v_norm(v_sub(p2, p1))
             b.add_torus("gold_hoop", center, axis, r_maj, r_min, seg_u=18, seg_v=10)
 
@@ -427,26 +427,26 @@ def generate_wolf_ears_g3():
         xform = add_sculpted_wolf_ear(
             b,
             side,
-            height=0.072,
-            width=0.038,
-            depth=0.028,
-            tilt_deg=24.0,
+            height=0.080,
+            width=0.043,
+            depth=0.032,
+            tilt_deg=22.0,
             yaw_deg=15.0,
-            offset_x=0.054,
+            offset_x=0.056,
         )
         # Lower gold hoop piercing
-        edge_x1 = side * 0.015
-        c1 = xform(edge_x1, 0.022, 0.0025)
-        axis1 = v_norm(v_sub(xform(edge_x1 - side * 0.003, 0.027, 0.0025), c1))
-        b.add_torus("gold_hoop", c1, axis1, 0.0062, 0.0018, seg_u=18, seg_v=10)
+        edge_x1 = side * 0.017
+        c1 = xform(edge_x1, 0.024, 0.0025)
+        axis1 = v_norm(v_sub(xform(edge_x1 - side * 0.003, 0.030, 0.0025), c1))
+        b.add_torus("gold_hoop", c1, axis1, 0.0070, 0.0021, seg_u=18, seg_v=10)
 
         # Signature G3 golden crescent-moon charm on upper outer helix
-        c2 = xform(side * 0.0125, 0.039, 0.005)
-        b.add_torus("gold_hoop", c2, (0.0, 0.0, 1.0), 0.0052, 0.0017, seg_u=14, seg_v=8, arc_rad=1.45 * math.pi)
+        c2 = xform(side * 0.014, 0.043, 0.005)
+        b.add_torus("gold_hoop", c2, (0.0, 0.0, 1.0), 0.0058, 0.0019, seg_u=14, seg_v=8, arc_rad=1.45 * math.pi)
 
         # Small gold stud accent above hoop
-        stud_c = xform(side * 0.010, 0.049, 0.005)
-        b.add_sphere("gold_hoop", stud_c, 0.0022, lat_segs=6, lon_segs=10)
+        stud_c = xform(side * 0.011, 0.055, 0.005)
+        b.add_sphere("gold_hoop", stud_c, 0.0025, lat_segs=6, lon_segs=10)
 
     return b.write(os.path.join(MESHES_DIR, "wolf_ears_g3.obj"))
 

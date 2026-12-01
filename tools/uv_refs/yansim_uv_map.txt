@@ -2,11 +2,12 @@ Verified Official Yandere Simulator UV Layout (from StreamingAssets/*Template.pn
 ==================================================================================
 FaceTemplate.png (1024x1024):
   - Face Skin & Ears: x=0..805, y=0..630
-  - Teeth: x=0..108, y=0..34 | Mouth Interior: x=0..58, y=34..98
+  - Teeth: x=0..112, y=0..38 | Mouth Interior: x=0..64, y=34..102
+  - Sclera (White of Eye): x=710..835, y=0..125
   - Eye Sockets on Face: Left=(320,304), Right=(485,304)
   - Lips on Face: Center=(402,442)
-  - Eyeball / Iris Oval: x=786..1024, y=0..312 (Center=914,162, rx=104, ry=140)
-  - Eyelashes / Brows Strip: x=805..1024, y=312..585
+  - Eyeball / Iris Oval: x=786..1024, y=0..312 (Center=914,162, rx=108, ry=144)
+  - Eyelashes / Brows Strip: x=786..1024, y=310..590
 
 UniformTemplate.png / SweaterTemplate.png / BlazerTemplate.png (1024x1024):
   - Pleated Skirt: x=0..526, y=0..236
