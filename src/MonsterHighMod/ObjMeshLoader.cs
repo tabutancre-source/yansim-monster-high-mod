@@ -233,6 +233,128 @@ namespace MonsterHighMod
             };
         }
 
+        /// <summary>
+        /// Resolves a clean lit/toon-compatible shader for 3D accessories that never washes out to white.
+        /// </summary>
+        public static Shader ResolveAccessoryShader()
+        {
+            Shader std = Shader.Find("Standard");
+            if (std != null)
+                return std;
+
+            Shader diff = Shader.Find("Legacy Shaders/Diffuse");
+            if (diff != null)
+                return diff;
+
+            Shader unlit = Shader.Find("Unlit/Texture");
+            if (unlit != null)
+                return unlit;
+
+            return Shader.Find("Sprites/Default");
+        }
+
+        /// <summary>
+        /// Instantiates a 3D accessory GameObject parented to a character bone, binding texturePath cleanly
+        /// with Color.white and matte/satin Standard properties (or transparent lens shader when matched).
+        /// </summary>
+        public static GameObject BuildAccessoryObject(
+            string objectName,
+            Transform parent,
+            ObjMeshResult meshResult,
+            Texture2D mainTex,
+            string transparentSubmesh,
+            Color? transparentColor,
+            Color fallbackColor)
+        {
+            var go = new GameObject(objectName);
+            go.transform.SetParent(parent, false);
+
+            var filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = meshResult.Mesh;
+
+            var renderer = go.AddComponent<MeshRenderer>();
+            int subCount = meshResult.MaterialNames != null && meshResult.MaterialNames.Length > 0
+                ? meshResult.MaterialNames.Length
+                : 1;
+
+            Shader opaqueShader = ResolveAccessoryShader();
+            var mats = new Material[subCount];
+
+            for (int i = 0; i < subCount; i++)
+            {
+                string subName = meshResult.MaterialNames != null && i < meshResult.MaterialNames.Length
+                    ? meshResult.MaterialNames[i]
+                    : "default";
+
+                var mat = new Material(opaqueShader)
+                {
+                    name = $"{objectName}_Mat_{subName}"
+                };
+
+                string lower = subName.ToLowerInvariant();
+                bool isTransparent =
+                    (!string.IsNullOrWhiteSpace(transparentSubmesh) &&
+                     lower.IndexOf(transparentSubmesh.Trim(), StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    lower.Contains("lens");
+
+                if (isTransparent)
+                {
+                    Shader transShader = Shader.Find("Legacy Shaders/Transparent/Diffuse")
+                        ?? Shader.Find("Sprites/Default")
+                        ?? Shader.Find("Unlit/Transparent")
+                        ?? opaqueShader;
+                    mat.shader = transShader;
+                    if (transparentColor.HasValue)
+                    {
+                        mat.color = transparentColor.Value;
+                    }
+                    else
+                    {
+                        mat.color = lower.Contains("pink")
+                            ? new Color(0.98f, 0.36f, 0.68f, 0.26f)
+                            : new Color(0.78f, 0.64f, 0.96f, 0.26f);
+                    }
+                    mat.renderQueue = 3000;
+                }
+                else
+                {
+                    // Bind texturePath cleanly with Color.white so textured accessories NEVER wash out white
+                    if (mainTex != null)
+                    {
+                        mat.color = Color.white;
+                        mat.mainTexture = mainTex;
+                        if (mat.HasProperty("_MainTex"))
+                            mat.SetTexture("_MainTex", mainTex);
+                    }
+                    else
+                    {
+                        mat.color = fallbackColor;
+                    }
+
+                    // Matte/satin finish by default (metallic=0, glossiness=0.1); subtle sheen on metallic submeshes
+                    bool isMetallic = lower.Contains("gold") || lower.Contains("silver") ||
+                                      lower.Contains("metal") || lower.Contains("hoop") ||
+                                      lower.Contains("bolt") || lower.Contains("buckle") ||
+                                      lower.Contains("diadem") || lower.Contains("tiara") ||
+                                      lower.Contains("crown");
+                    float metallic = isMetallic ? 0.35f : 0.0f;
+                    float glossiness = isMetallic ? 0.55f : 0.10f;
+
+                    if (mat.HasProperty("_Metallic"))
+                        mat.SetFloat("_Metallic", metallic);
+                    if (mat.HasProperty("_Glossiness"))
+                        mat.SetFloat("_Glossiness", glossiness);
+                    if (mat.HasProperty("_Smoothness"))
+                        mat.SetFloat("_Smoothness", glossiness);
+                }
+
+                mats[i] = mat;
+            }
+
+            renderer.sharedMaterials = mats;
+            return go;
+        }
+
         private static int GetOrCreateSubmesh(
             string matName,
             List<string> names,

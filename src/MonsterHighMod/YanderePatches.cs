@@ -50,5 +50,20 @@ namespace MonsterHighMod
                 Plugin.Log?.LogError($"[YanderePatches] Postfix_UpdateHair error: {ex}");
             }
         }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(YandereScript.UpdateEyeColor))]
+        private static void Postfix_UpdateEyeColor(YandereScript __instance)
+        {
+            try
+            {
+                Plugin.EnsureControllerAlive("Harmony.UpdateEyeColor");
+                ClawdeenController.Instance?.OnYandereEyeColorUpdated(__instance);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogError($"[YanderePatches] Postfix_UpdateEyeColor error: {ex}");
+            }
+        }
     }
 }
