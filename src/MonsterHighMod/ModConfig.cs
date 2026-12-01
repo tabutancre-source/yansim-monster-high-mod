@@ -9,7 +9,9 @@ namespace MonsterHighMod
     {
         G1 = 0,
         G3 = 1,
-        Off = 2
+        DraculauraG1 = 2,
+        DraculauraG3 = 3,
+        Off = 4
     }
 
     public sealed class ModConfig
@@ -21,13 +23,13 @@ namespace MonsterHighMod
         public ConfigEntry<bool> EnableLuminanceTintFallback { get; }
         public ConfigEntry<bool> PreferDirectPngTextures { get; }
 
-        // G1 Transform & Hair Settings
+        // Clawdeen G1 Transform & Hair Settings
         public ConfigEntry<string> G1EarsPosition { get; }
         public ConfigEntry<string> G1EarsRotation { get; }
         public ConfigEntry<string> G1EarsScale { get; }
         public ConfigEntry<int> G1HairstyleId { get; }
 
-        // G3 Transform & Hair Settings
+        // Clawdeen G3 Transform & Hair Settings
         public ConfigEntry<string> G3EarsPosition { get; }
         public ConfigEntry<string> G3EarsRotation { get; }
         public ConfigEntry<string> G3EarsScale { get; }
@@ -35,6 +37,21 @@ namespace MonsterHighMod
         public ConfigEntry<string> G3GlassesRotation { get; }
         public ConfigEntry<string> G3GlassesScale { get; }
         public ConfigEntry<int> G3HairstyleId { get; }
+
+        // Draculaura G1 Transform & Hair Settings
+        public ConfigEntry<string> DracG1HeadbandPosition { get; }
+        public ConfigEntry<string> DracG1HeadbandRotation { get; }
+        public ConfigEntry<string> DracG1HeadbandScale { get; }
+        public ConfigEntry<int> DracG1HairstyleId { get; }
+
+        // Draculaura G3 Transform & Hair Settings
+        public ConfigEntry<string> DracG3HatPosition { get; }
+        public ConfigEntry<string> DracG3HatRotation { get; }
+        public ConfigEntry<string> DracG3HatScale { get; }
+        public ConfigEntry<string> DracG3HeartGlassesPosition { get; }
+        public ConfigEntry<string> DracG3HeartGlassesRotation { get; }
+        public ConfigEntry<string> DracG3HeartGlassesScale { get; }
+        public ConfigEntry<int> DracG3HairstyleId { get; }
 
         private readonly ConfigFile _config;
 
@@ -46,7 +63,7 @@ namespace MonsterHighMod
                 "General",
                 "ToggleHotkey",
                 KeyCode.F9,
-                "Hotkey to cycle Clawdeen Wolf modes: G1 -> G3 -> Off -> G1.");
+                "Hotkey to cycle Monster High modes: Clawdeen G1 -> Clawdeen G3 -> Draculaura G1 -> Draculaura G3 -> Off -> Clawdeen G1.");
 
             ReloadHotkey = config.Bind(
                 "General",
@@ -58,7 +75,7 @@ namespace MonsterHighMod
                 "General",
                 "DefaultMode",
                 ClawdeenMode.G1,
-                "Initial active mode when YandereScript initializes (G1, G3, or Off).");
+                "Initial active mode when YandereScript initializes (G1, G3, DraculauraG1, DraculauraG3, or Off).");
 
             DumpRuntimeDiagnostics = config.Bind(
                 "Diagnostics",
@@ -70,7 +87,7 @@ namespace MonsterHighMod
                 "Textures",
                 "PreferDirectPngTextures",
                 true,
-                "If true, apply 1024x1024 PNG files from Assets/G1 and Assets/G3 directly to _MainTex.");
+                "If true, apply 1024x1024 PNG files from Assets/{G1,G3,Draculaura_G1,Draculaura_G3} directly to _MainTex.");
 
             EnableLuminanceTintFallback = config.Bind(
                 "Textures",
@@ -78,7 +95,7 @@ namespace MonsterHighMod
                 true,
                 "If a direct PNG texture is missing or PreferDirectPngTextures is false, apply luminance-preserving tinting over Ayano's GPU-read base texture.");
 
-            // G1 Wolf Ears (Head-local space: +Y up, +Z forward, +/-X left/right)
+            // Clawdeen G1 Wolf Ears (Head-local space: +Y up, +Z forward, +/-X left/right)
             G1EarsPosition = config.Bind(
                 "G1_Transforms",
                 "WolfEarsPosition",
@@ -101,9 +118,9 @@ namespace MonsterHighMod
                 "G1_Transforms",
                 "HairstyleId",
                 -1,
-                "Optional YandereScript.Hairstyle index override for G1 (-1 keeps Ayano's current hairstyle).");
+                "Optional YandereScript.Hairstyle index override for Clawdeen G1 (-1 keeps Ayano's current hairstyle).");
 
-            // G3 Wolf Ears & Glasses
+            // Clawdeen G3 Wolf Ears & Glasses
             G3EarsPosition = config.Bind(
                 "G3_Transforms",
                 "WolfEarsPosition",
@@ -144,7 +161,75 @@ namespace MonsterHighMod
                 "G3_Transforms",
                 "HairstyleId",
                 -1,
-                "Optional YandereScript.Hairstyle index override for G3 (-1 keeps Ayano's current hairstyle).");
+                "Optional YandereScript.Hairstyle index override for Clawdeen G3 (-1 keeps Ayano's current hairstyle).");
+
+            // Draculaura G1 Headband & Hair
+            DracG1HeadbandPosition = config.Bind(
+                "Draculaura_G1_Transforms",
+                "HeadbandPosition",
+                "0.000, 0.108, 0.004",
+                "Local position (x, y, z) of DraculauraHeadband_G1 relative to YandereScript.Head.");
+
+            DracG1HeadbandRotation = config.Bind(
+                "Draculaura_G1_Transforms",
+                "HeadbandRotation",
+                "0.0, 0.0, 0.0",
+                "Local Euler rotation (x, y, z) of DraculauraHeadband_G1 relative to YandereScript.Head.");
+
+            DracG1HeadbandScale = config.Bind(
+                "Draculaura_G1_Transforms",
+                "HeadbandScale",
+                "1.000, 1.000, 1.000",
+                "Local scale (x, y, z) of DraculauraHeadband_G1.");
+
+            DracG1HairstyleId = config.Bind(
+                "Draculaura_G1_Transforms",
+                "HairstyleId",
+                -1,
+                "Optional YandereScript.Hairstyle index override for Draculaura G1 (-1 keeps current; set a twintail/long-hair ID if desired).");
+
+            // Draculaura G3 Mini Beret-Hat, Heart Glasses & Hair
+            DracG3HatPosition = config.Bind(
+                "Draculaura_G3_Transforms",
+                "HatPosition",
+                "0.018, 0.128, -0.004",
+                "Local position (x, y, z) of DraculauraHat_G3 relative to YandereScript.Head.");
+
+            DracG3HatRotation = config.Bind(
+                "Draculaura_G3_Transforms",
+                "HatRotation",
+                "-6.0, 0.0, -14.0",
+                "Local Euler rotation (x, y, z) of DraculauraHat_G3 relative to YandereScript.Head.");
+
+            DracG3HatScale = config.Bind(
+                "Draculaura_G3_Transforms",
+                "HatScale",
+                "1.000, 1.000, 1.000",
+                "Local scale (x, y, z) of DraculauraHat_G3.");
+
+            DracG3HeartGlassesPosition = config.Bind(
+                "Draculaura_G3_Transforms",
+                "HeartGlassesPosition",
+                "0.000, 0.068, 0.072",
+                "Local position (x, y, z) of DraculauraHeartGlasses_G3 relative to YandereScript.Head.");
+
+            DracG3HeartGlassesRotation = config.Bind(
+                "Draculaura_G3_Transforms",
+                "HeartGlassesRotation",
+                "0.0, 0.0, 0.0",
+                "Local Euler rotation (x, y, z) of DraculauraHeartGlasses_G3 relative to YandereScript.Head.");
+
+            DracG3HeartGlassesScale = config.Bind(
+                "Draculaura_G3_Transforms",
+                "HeartGlassesScale",
+                "1.000, 1.000, 1.000",
+                "Local scale (x, y, z) of DraculauraHeartGlasses_G3.");
+
+            DracG3HairstyleId = config.Bind(
+                "Draculaura_G3_Transforms",
+                "HairstyleId",
+                -1,
+                "Optional YandereScript.Hairstyle index override for Draculaura G3 (-1 keeps current; set a long-hair/twintail ID if desired).");
         }
 
         public void Reload()

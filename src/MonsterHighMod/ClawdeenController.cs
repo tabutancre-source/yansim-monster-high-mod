@@ -11,6 +11,16 @@ namespace MonsterHighMod
         private const string FallbackHeadPath = "Character/PelvisRoot/Hips/Spine/Spine1/Spine2/Spine3/Neck/Head";
         private const float ToastDurationSeconds = 2.5f;
 
+        private static readonly string[] AllAttachmentNames =
+        {
+            "WolfEars_G1",
+            "WolfEars_G3",
+            "Glasses_G3",
+            "DraculauraHeadband_G1",
+            "DraculauraHat_G3",
+            "DraculauraHeartGlasses_G3"
+        };
+
         public static ClawdeenController Instance { get; private set; }
 
         private sealed class ModeAssetBundle
@@ -24,7 +34,7 @@ namespace MonsterHighMod
             public Texture2D Nude;
             public Texture2D Skin;
             public Texture2D Hair;
-            public Texture2D EarsTex;
+            public Texture2D AccessoryTex;
             public Texture2D GlassesTex;
 
             public void DestroyAll()
@@ -38,7 +48,7 @@ namespace MonsterHighMod
                 DestroyTex(ref Nude);
                 DestroyTex(ref Skin);
                 DestroyTex(ref Hair);
-                DestroyTex(ref EarsTex);
+                DestroyTex(ref AccessoryTex);
                 DestroyTex(ref GlassesTex);
             }
 
@@ -64,14 +74,22 @@ namespace MonsterHighMod
 
         private readonly ModeAssetBundle _g1Assets = new ModeAssetBundle();
         private readonly ModeAssetBundle _g3Assets = new ModeAssetBundle();
+        private readonly ModeAssetBundle _dracG1Assets = new ModeAssetBundle();
+        private readonly ModeAssetBundle _dracG3Assets = new ModeAssetBundle();
 
         private ObjMeshResult _earsG1Mesh;
         private ObjMeshResult _earsG3Mesh;
         private ObjMeshResult _glassesG3Mesh;
+        private ObjMeshResult _dracHeadbandG1Mesh;
+        private ObjMeshResult _dracHatG3Mesh;
+        private ObjMeshResult _dracHeartGlassesG3Mesh;
 
         private GameObject _earsG1Obj;
         private GameObject _earsG3Obj;
         private GameObject _glassesG3Obj;
+        private GameObject _dracHeadbandG1Obj;
+        private GameObject _dracHatG3Obj;
+        private GameObject _dracHeartGlassesG3Obj;
 
         // Cached original textures from Ayano so Off restores cleanly
         private Texture[] _originalBodyTextures;
@@ -112,6 +130,8 @@ namespace MonsterHighMod
             DestroyLoadedMeshes();
             _g1Assets.DestroyAll();
             _g3Assets.DestroyAll();
+            _dracG1Assets.DestroyAll();
+            _dracG3Assets.DestroyAll();
             ClearTintCache();
             if (_toastBgTex != null)
             {
@@ -215,8 +235,7 @@ namespace MonsterHighMod
 
                 bool needsReapply = false;
 
-                if ((_currentMode == ClawdeenMode.G1 && _earsG1Obj == null && _earsG1Mesh != null) ||
-                    (_currentMode == ClawdeenMode.G3 && ((_earsG3Obj == null && _earsG3Mesh != null) || (_glassesG3Obj == null && _glassesG3Mesh != null))))
+                if (IsActiveAttachmentMissing())
                 {
                     EnsureAttachmentsBuilt(_activeYandere);
                 }
@@ -278,6 +297,20 @@ namespace MonsterHighMod
             }
         }
 
+        private bool IsActiveAttachmentMissing()
+        {
+            return _currentMode switch
+            {
+                ClawdeenMode.G1 => _earsG1Obj == null && _earsG1Mesh != null,
+                ClawdeenMode.G3 => (_earsG3Obj == null && _earsG3Mesh != null) ||
+                                   (_glassesG3Obj == null && _glassesG3Mesh != null),
+                ClawdeenMode.DraculauraG1 => _dracHeadbandG1Obj == null && _dracHeadbandG1Mesh != null,
+                ClawdeenMode.DraculauraG3 => (_dracHatG3Obj == null && _dracHatG3Mesh != null) ||
+                                             (_dracHeartGlassesG3Obj == null && _dracHeartGlassesG3Mesh != null),
+                _ => false
+            };
+        }
+
         public void OnYandereStart(YandereScript yandere)
         {
             if (yandere == null)
@@ -329,7 +362,9 @@ namespace MonsterHighMod
             _currentMode = _currentMode switch
             {
                 ClawdeenMode.G1 => ClawdeenMode.G3,
-                ClawdeenMode.G3 => ClawdeenMode.Off,
+                ClawdeenMode.G3 => ClawdeenMode.DraculauraG1,
+                ClawdeenMode.DraculauraG1 => ClawdeenMode.DraculauraG3,
+                ClawdeenMode.DraculauraG3 => ClawdeenMode.Off,
                 _ => ClawdeenMode.G1
             };
 
@@ -340,16 +375,22 @@ namespace MonsterHighMod
                 ApplyCurrentModeToYandere(_activeYandere);
             }
 
-            string label = _currentMode switch
+            string label = GetModeDisplayName(_currentMode);
+            string msg = $"[Monster High Mod] Active: {label} — Press {Plugin.Settings.ToggleHotkey.Value} to switch";
+            ShowToast(msg);
+            Plugin.Log?.LogInfo(msg);
+        }
+
+        private static string GetModeDisplayName(ClawdeenMode mode)
+        {
+            return mode switch
             {
                 ClawdeenMode.G1 => "Clawdeen Wolf G1 (Classic 2010)",
                 ClawdeenMode.G3 => "Clawdeen Wolf G3 (Modern Reboot)",
+                ClawdeenMode.DraculauraG1 => "Draculaura G1 (Classic 2010)",
+                ClawdeenMode.DraculauraG3 => "Draculaura G3 (Modern Reboot)",
                 _ => "Vanilla Ayano (Mod Off)"
             };
-
-            string msg = $"[Clawdeen Mod] Active: {label} — Press {Plugin.Settings.ToggleHotkey.Value} to switch";
-            ShowToast(msg);
-            Plugin.Log?.LogInfo(msg);
         }
 
         public void ReloadConfigAndAssets()
@@ -368,14 +409,14 @@ namespace MonsterHighMod
                     ApplyCurrentModeToYandere(_activeYandere);
                 }
 
-                string msg = "[Clawdeen Mod] Reloaded config, PNG textures, and OBJ meshes!";
+                string msg = "[Monster High Mod] Reloaded config, PNG textures, and OBJ meshes!";
                 ShowToast(msg);
                 Plugin.Log?.LogInfo(msg);
             }
             catch (Exception ex)
             {
                 Plugin.Log?.LogError($"[ClawdeenController] Reload failed: {ex}");
-                ShowToast("[Clawdeen Mod] Reload failed — check BepInEx/LogOutput.log");
+                ShowToast("[Monster High Mod] Reload failed — check BepInEx/LogOutput.log");
             }
         }
 
@@ -387,12 +428,17 @@ namespace MonsterHighMod
 
             LoadModeBundle(_g1Assets, Path.Combine(assetsRoot, "G1"));
             LoadModeBundle(_g3Assets, Path.Combine(assetsRoot, "G3"));
+            LoadModeBundle(_dracG1Assets, Path.Combine(assetsRoot, "Draculaura_G1"));
+            LoadModeBundle(_dracG3Assets, Path.Combine(assetsRoot, "Draculaura_G3"));
 
             string meshesDir = Path.Combine(assetsRoot, "Meshes");
             DestroyLoadedMeshes();
             _earsG1Mesh = ObjMeshLoader.LoadFromFile(Path.Combine(meshesDir, "wolf_ears_g1.obj"));
             _earsG3Mesh = ObjMeshLoader.LoadFromFile(Path.Combine(meshesDir, "wolf_ears_g3.obj"));
             _glassesG3Mesh = ObjMeshLoader.LoadFromFile(Path.Combine(meshesDir, "glasses_g3.obj"));
+            _dracHeadbandG1Mesh = ObjMeshLoader.LoadFromFile(Path.Combine(meshesDir, "draculaura_headband_g1.obj"));
+            _dracHatG3Mesh = ObjMeshLoader.LoadFromFile(Path.Combine(meshesDir, "draculaura_hat_g3.obj"));
+            _dracHeartGlassesG3Mesh = ObjMeshLoader.LoadFromFile(Path.Combine(meshesDir, "heart_glasses_g3.obj"));
         }
 
         private void DestroyLoadedMeshes()
@@ -400,6 +446,9 @@ namespace MonsterHighMod
             DestroyMeshResult(ref _earsG1Mesh);
             DestroyMeshResult(ref _earsG3Mesh);
             DestroyMeshResult(ref _glassesG3Mesh);
+            DestroyMeshResult(ref _dracHeadbandG1Mesh);
+            DestroyMeshResult(ref _dracHatG3Mesh);
+            DestroyMeshResult(ref _dracHeartGlassesG3Mesh);
         }
 
         private static void DestroyMeshResult(ref ObjMeshResult result)
@@ -433,7 +482,10 @@ namespace MonsterHighMod
             bundle.Nude = LoadPng(Path.Combine(dir, "nude.png"));
             bundle.Skin = LoadPng(Path.Combine(dir, "skin.png"));
             bundle.Hair = LoadPng(Path.Combine(dir, "hair.png"));
-            bundle.EarsTex = LoadPng(Path.Combine(dir, "ears_tex.png"));
+
+            // Draculaura uses accessory_tex.png; Clawdeen uses ears_tex.png
+            bundle.AccessoryTex = LoadPng(Path.Combine(dir, "accessory_tex.png"))
+                ?? LoadPng(Path.Combine(dir, "ears_tex.png"));
             bundle.GlassesTex = LoadPng(Path.Combine(dir, "glasses_tex.png"));
         }
 
@@ -448,7 +500,7 @@ namespace MonsterHighMod
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
                 if (ImageConversion.LoadImage(tex, bytes, markNonReadable: false))
                 {
-                    tex.name = "ClawdeenMod_" + Path.GetFileNameWithoutExtension(filePath);
+                    tex.name = "MonsterHighMod_" + Path.GetFileNameWithoutExtension(filePath);
                     tex.wrapMode = TextureWrapMode.Clamp;
                     tex.filterMode = FilterMode.Bilinear;
                     return tex;
@@ -461,6 +513,18 @@ namespace MonsterHighMod
                 Plugin.Log?.LogWarning($"[ClawdeenController] Failed to load PNG '{filePath}': {ex.Message}");
                 return null;
             }
+        }
+
+        private ModeAssetBundle GetActiveBundle()
+        {
+            return _currentMode switch
+            {
+                ClawdeenMode.G1 => _g1Assets,
+                ClawdeenMode.G3 => _g3Assets,
+                ClawdeenMode.DraculauraG1 => _dracG1Assets,
+                ClawdeenMode.DraculauraG3 => _dracG3Assets,
+                _ => null
+            };
         }
 
         private void CaptureBodyBaseline(YandereScript yandere, bool forceRefresh)
@@ -544,7 +608,10 @@ namespace MonsterHighMod
                 return;
             }
 
-            ModeAssetBundle bundle = _currentMode == ClawdeenMode.G1 ? _g1Assets : _g3Assets;
+            ModeAssetBundle bundle = GetActiveBundle();
+            if (bundle == null)
+                return;
+
             bool preferDirect = Plugin.Settings == null || Plugin.Settings.PreferDirectPngTextures.Value;
             bool allowTintFallback = Plugin.Settings == null || Plugin.Settings.EnableLuminanceTintFallback.Value;
 
@@ -664,8 +731,6 @@ namespace MonsterHighMod
                 float b = p.b / 255f;
                 float lum = 0.299f * r + 0.587f * g + 0.114f * b;
 
-                // Preserve Ayano's UV island separation: warm peach pixels map to Clawdeen skin,
-                // while clothing pixels map to Clawdeen's G1/G3 garment palette.
                 bool isPeachSkin = (r > 0.55f && g > 0.35f && b > 0.25f && r > g && g >= b && (r - b) > 0.06f && (r - b) < 0.42f);
                 Color tint = (kind == SlotKind.Face || kind == SlotKind.Skin || isPeachSkin) ? skinTint : garmentTint;
                 float boost = Mathf.Clamp01(0.28f + lum * 0.92f);
@@ -679,28 +744,40 @@ namespace MonsterHighMod
 
             readable.SetPixels32(pixels);
             readable.Apply(true, false);
-            readable.name = "ClawdeenMod_Tint_" + key;
+            readable.name = "MonsterHighMod_Tint_" + key;
             _tintCache[key] = readable;
             return readable;
         }
 
         private static Color GetModeTint(ClawdeenMode mode, SlotKind kind)
         {
-            if (mode == ClawdeenMode.G1)
+            return mode switch
             {
-                return kind switch
+                ClawdeenMode.G1 => kind switch
                 {
                     SlotKind.Face => new Color(0.55f, 0.29f, 0.18f),
                     SlotKind.Skin => new Color(0.54f, 0.28f, 0.17f),
                     _ => new Color(0.42f, 0.20f, 0.52f)
-                };
-            }
-
-            return kind switch
-            {
-                SlotKind.Face => new Color(0.80f, 0.49f, 0.26f),
-                SlotKind.Skin => new Color(0.79f, 0.48f, 0.25f),
-                _ => new Color(0.64f, 0.54f, 0.75f)
+                },
+                ClawdeenMode.G3 => kind switch
+                {
+                    SlotKind.Face => new Color(0.80f, 0.49f, 0.26f),
+                    SlotKind.Skin => new Color(0.79f, 0.48f, 0.25f),
+                    _ => new Color(0.64f, 0.54f, 0.75f)
+                },
+                ClawdeenMode.DraculauraG1 => kind switch
+                {
+                    SlotKind.Face => new Color(0.96f, 0.80f, 0.86f),
+                    SlotKind.Skin => new Color(0.95f, 0.79f, 0.85f),
+                    _ => new Color(0.90f, 0.18f, 0.50f)
+                },
+                ClawdeenMode.DraculauraG3 => kind switch
+                {
+                    SlotKind.Face => new Color(0.97f, 0.82f, 0.88f),
+                    SlotKind.Skin => new Color(0.96f, 0.81f, 0.87f),
+                    _ => new Color(0.85f, 0.24f, 0.56f)
+                },
+                _ => Color.white
             };
         }
 
@@ -728,9 +805,8 @@ namespace MonsterHighMod
                 }
             }
 
-            Texture2D targetHair = _currentMode == ClawdeenMode.G1
-                ? _g1Assets.Hair
-                : (_currentMode == ClawdeenMode.G3 ? _g3Assets.Hair : null);
+            ModeAssetBundle bundle = GetActiveBundle();
+            Texture2D targetHair = bundle != null ? bundle.Hair : null;
 
             for (int r = 0; r < hairRenderers.Count; r++)
             {
@@ -777,6 +853,8 @@ namespace MonsterHighMod
             {
                 ClawdeenMode.G1 => Plugin.Settings.G1HairstyleId.Value,
                 ClawdeenMode.G3 => Plugin.Settings.G3HairstyleId.Value,
+                ClawdeenMode.DraculauraG1 => Plugin.Settings.DracG1HairstyleId.Value,
+                ClawdeenMode.DraculauraG3 => Plugin.Settings.DracG3HairstyleId.Value,
                 _ => _originalHairstyleBeforeMod
             };
 
@@ -798,23 +876,30 @@ namespace MonsterHighMod
 
             Shader baseShader = ResolveAccessoryShader(yandere);
 
+            // Detach/destroy any stale references parented to a previous scene's Head
             if (_earsG1Obj != null && _earsG1Obj.transform.parent != head)
                 DestroyObject(ref _earsG1Obj);
             if (_earsG3Obj != null && _earsG3Obj.transform.parent != head)
                 DestroyObject(ref _earsG3Obj);
             if (_glassesG3Obj != null && _glassesG3Obj.transform.parent != head)
                 DestroyObject(ref _glassesG3Obj);
+            if (_dracHeadbandG1Obj != null && _dracHeadbandG1Obj.transform.parent != head)
+                DestroyObject(ref _dracHeadbandG1Obj);
+            if (_dracHatG3Obj != null && _dracHatG3Obj.transform.parent != head)
+                DestroyObject(ref _dracHatG3Obj);
+            if (_dracHeartGlassesG3Obj != null && _dracHeartGlassesG3Obj.transform.parent != head)
+                DestroyObject(ref _dracHeartGlassesG3Obj);
 
             if (_earsG1Obj == null && _earsG1Mesh != null)
             {
                 PurgeExistingAttachmentChildren(head, "WolfEars_G1");
-                _earsG1Obj = BuildAccessoryObject("WolfEars_G1", head, _earsG1Mesh, baseShader, _g1Assets.EarsTex, new Color(0.32f, 0.16f, 0.10f));
+                _earsG1Obj = BuildAccessoryObject("WolfEars_G1", head, _earsG1Mesh, baseShader, _g1Assets.AccessoryTex, new Color(0.32f, 0.16f, 0.10f));
             }
 
             if (_earsG3Obj == null && _earsG3Mesh != null)
             {
                 PurgeExistingAttachmentChildren(head, "WolfEars_G3");
-                _earsG3Obj = BuildAccessoryObject("WolfEars_G3", head, _earsG3Mesh, baseShader, _g3Assets.EarsTex, new Color(0.45f, 0.25f, 0.14f));
+                _earsG3Obj = BuildAccessoryObject("WolfEars_G3", head, _earsG3Mesh, baseShader, _g3Assets.AccessoryTex, new Color(0.45f, 0.25f, 0.14f));
             }
 
             if (_glassesG3Obj == null && _glassesG3Mesh != null)
@@ -823,10 +908,28 @@ namespace MonsterHighMod
                 _glassesG3Obj = BuildAccessoryObject("Glasses_G3", head, _glassesG3Mesh, baseShader, _g3Assets.GlassesTex, new Color(0.95f, 0.78f, 0.28f));
             }
 
+            if (_dracHeadbandG1Obj == null && _dracHeadbandG1Mesh != null)
+            {
+                PurgeExistingAttachmentChildren(head, "DraculauraHeadband_G1");
+                _dracHeadbandG1Obj = BuildAccessoryObject("DraculauraHeadband_G1", head, _dracHeadbandG1Mesh, baseShader, _dracG1Assets.AccessoryTex, new Color(0.12f, 0.08f, 0.12f));
+            }
+
+            if (_dracHatG3Obj == null && _dracHatG3Mesh != null)
+            {
+                PurgeExistingAttachmentChildren(head, "DraculauraHat_G3");
+                _dracHatG3Obj = BuildAccessoryObject("DraculauraHat_G3", head, _dracHatG3Mesh, baseShader, _dracG3Assets.AccessoryTex, new Color(0.10f, 0.08f, 0.11f));
+            }
+
+            if (_dracHeartGlassesG3Obj == null && _dracHeartGlassesG3Mesh != null)
+            {
+                PurgeExistingAttachmentChildren(head, "DraculauraHeartGlasses_G3");
+                _dracHeartGlassesG3Obj = BuildAccessoryObject("DraculauraHeartGlasses_G3", head, _dracHeartGlassesG3Mesh, baseShader, _dracG3Assets.GlassesTex, new Color(0.96f, 0.22f, 0.58f));
+            }
+
             UpdateAttachmentVisibilityAndTransforms(yandere);
         }
 
-        private static void PurgeExistingAttachmentChildren(Transform head, string childName)
+        private static void PurgeExistingAttachmentChildren(Transform head, string childName = null)
         {
             if (head == null)
                 return;
@@ -834,7 +937,27 @@ namespace MonsterHighMod
             for (int i = head.childCount - 1; i >= 0; i--)
             {
                 Transform child = head.GetChild(i);
-                if (child != null && string.Equals(child.name, childName, StringComparison.Ordinal))
+                if (child == null)
+                    continue;
+
+                bool match = false;
+                if (!string.IsNullOrEmpty(childName))
+                {
+                    match = string.Equals(child.name, childName, StringComparison.Ordinal);
+                }
+                else
+                {
+                    for (int a = 0; a < AllAttachmentNames.Length; a++)
+                    {
+                        if (string.Equals(child.name, AllAttachmentNames[a], StringComparison.Ordinal))
+                        {
+                            match = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (match)
                 {
                     GameObject staleGo = child.gameObject;
                     DestroyObject(ref staleGo);
@@ -870,6 +993,30 @@ namespace MonsterHighMod
                 _glassesG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.G3GlassesScale.Value, Vector3.one);
                 _glassesG3Obj.SetActive(_currentMode == ClawdeenMode.G3);
             }
+
+            if (_dracHeadbandG1Obj != null)
+            {
+                _dracHeadbandG1Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG1HeadbandPosition.Value, new Vector3(0f, 0.108f, 0.004f));
+                _dracHeadbandG1Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.DracG1HeadbandRotation.Value, Vector3.zero);
+                _dracHeadbandG1Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG1HeadbandScale.Value, Vector3.one);
+                _dracHeadbandG1Obj.SetActive(_currentMode == ClawdeenMode.DraculauraG1);
+            }
+
+            if (_dracHatG3Obj != null)
+            {
+                _dracHatG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG3HatPosition.Value, new Vector3(0.018f, 0.128f, -0.004f));
+                _dracHatG3Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.DracG3HatRotation.Value, new Vector3(-6f, 0f, -14f));
+                _dracHatG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG3HatScale.Value, Vector3.one);
+                _dracHatG3Obj.SetActive(_currentMode == ClawdeenMode.DraculauraG3);
+            }
+
+            if (_dracHeartGlassesG3Obj != null)
+            {
+                _dracHeartGlassesG3Obj.transform.localPosition = ModConfig.ParseVector3(Plugin.Settings.DracG3HeartGlassesPosition.Value, new Vector3(0f, 0.068f, 0.072f));
+                _dracHeartGlassesG3Obj.transform.localEulerAngles = ModConfig.ParseVector3(Plugin.Settings.DracG3HeartGlassesRotation.Value, Vector3.zero);
+                _dracHeartGlassesG3Obj.transform.localScale = ModConfig.ParseVector3(Plugin.Settings.DracG3HeartGlassesScale.Value, Vector3.one);
+                _dracHeartGlassesG3Obj.SetActive(_currentMode == ClawdeenMode.DraculauraG3);
+            }
         }
 
         private static GameObject BuildAccessoryObject(
@@ -904,7 +1051,28 @@ namespace MonsterHighMod
                 };
 
                 string lower = subName.ToLowerInvariant();
-                if (lower.Contains("gold") || lower.Contains("hoop") || lower.Contains("metal") || lower.Contains("frame"))
+                if (lower.Contains("lens"))
+                {
+                    Shader transShader = Shader.Find("Legacy Shaders/Transparent/Diffuse")
+                        ?? Shader.Find("Sprites/Default")
+                        ?? Shader.Find("Unlit/Transparent")
+                        ?? shader;
+                    mat.shader = transShader;
+                    // Translucent pink lenses for Draculaura G3 heart glasses; lavender for Clawdeen G3
+                    mat.color = lower.Contains("pink")
+                        ? new Color(0.98f, 0.36f, 0.68f, 0.26f)
+                        : new Color(0.78f, 0.64f, 0.96f, 0.26f);
+                    mat.renderQueue = 3000;
+                }
+                else if (lower.Contains("pink_frame") || lower.Contains("heart_frame"))
+                {
+                    mat.color = mainTex != null ? Color.white : new Color(0.96f, 0.24f, 0.58f, 1f);
+                    if (mainTex != null)
+                        mat.mainTexture = mainTex;
+                    if (mat.HasProperty("_Glossiness"))
+                        mat.SetFloat("_Glossiness", 0.78f);
+                }
+                else if (lower.Contains("gold") || lower.Contains("hoop") || lower.Contains("metal") || lower.Contains("frame"))
                 {
                     mat.color = new Color(0.98f, 0.80f, 0.28f, 1f);
                     if (mainTex != null && lower.Contains("frame"))
@@ -914,6 +1082,22 @@ namespace MonsterHighMod
                     if (mat.HasProperty("_Glossiness"))
                         mat.SetFloat("_Glossiness", 0.72f);
                 }
+                else if (lower.Contains("pink") || lower.Contains("ribbon"))
+                {
+                    mat.color = mainTex != null ? Color.white : new Color(0.96f, 0.22f, 0.56f, 1f);
+                    if (mainTex != null)
+                        mat.mainTexture = mainTex;
+                }
+                else if (lower.Contains("emblem") || lower.Contains("silver"))
+                {
+                    mat.color = mainTex != null ? Color.white : new Color(0.88f, 0.82f, 0.90f, 1f);
+                    if (mainTex != null)
+                        mat.mainTexture = mainTex;
+                    if (mat.HasProperty("_Metallic"))
+                        mat.SetFloat("_Metallic", 0.65f);
+                    if (mat.HasProperty("_Glossiness"))
+                        mat.SetFloat("_Glossiness", 0.70f);
+                }
                 else if (lower.Contains("inner"))
                 {
                     mat.color = Color.white;
@@ -921,16 +1105,6 @@ namespace MonsterHighMod
                         mat.mainTexture = mainTex;
                     else
                         mat.color = new Color(0.85f, 0.56f, 0.58f, 1f);
-                }
-                else if (lower.Contains("lens"))
-                {
-                    Shader transShader = Shader.Find("Legacy Shaders/Transparent/Diffuse")
-                        ?? Shader.Find("Sprites/Default")
-                        ?? Shader.Find("Unlit/Transparent")
-                        ?? shader;
-                    mat.shader = transShader;
-                    mat.color = new Color(0.78f, 0.64f, 0.96f, 0.26f);
-                    mat.renderQueue = 3000;
                 }
                 else
                 {
@@ -974,6 +1148,16 @@ namespace MonsterHighMod
             DestroyObject(ref _earsG1Obj);
             DestroyObject(ref _earsG3Obj);
             DestroyObject(ref _glassesG3Obj);
+            DestroyObject(ref _dracHeadbandG1Obj);
+            DestroyObject(ref _dracHatG3Obj);
+            DestroyObject(ref _dracHeartGlassesG3Obj);
+
+            if (_activeYandere != null)
+            {
+                Transform head = ResolveHeadTransform(_activeYandere);
+                if (head != null)
+                    PurgeExistingAttachmentChildren(head);
+            }
         }
 
         private void ClearTintCache()
@@ -1010,7 +1194,11 @@ namespace MonsterHighMod
 
         private static bool IsModTexture(Texture tex)
         {
-            return tex != null && tex.name != null && tex.name.StartsWith("ClawdeenMod_", StringComparison.Ordinal);
+            if (tex == null || string.IsNullOrEmpty(tex.name))
+                return false;
+
+            return tex.name.StartsWith("MonsterHighMod_", StringComparison.Ordinal) ||
+                   tex.name.StartsWith("ClawdeenMod_", StringComparison.Ordinal);
         }
 
         private static void AddIfNotNull(List<Renderer> list, Renderer ren)
@@ -1043,13 +1231,13 @@ namespace MonsterHighMod
                     alignment = TextAnchor.MiddleLeft,
                     padding = new RectOffset(14, 14, 8, 8)
                 };
-                _toastStyle.normal.textColor = new Color(0.98f, 0.86f, 0.42f, 1f);
+                _toastStyle.normal.textColor = new Color(0.99f, 0.72f, 0.86f, 1f);
                 _toastStyle.normal.background = _toastBgTex;
             }
 
             var content = new GUIContent(_toastText);
             Vector2 size = _toastStyle.CalcSize(content);
-            var rect = new Rect(18f, 18f, Mathf.Max(size.x + 12f, 340f), size.y + 6f);
+            var rect = new Rect(18f, 18f, Mathf.Max(size.x + 12f, 360f), size.y + 6f);
             GUI.Box(rect, content, _toastStyle);
         }
     }
